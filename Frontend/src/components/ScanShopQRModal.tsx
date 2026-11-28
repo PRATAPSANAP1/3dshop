@@ -68,6 +68,7 @@ const ScanShopQRModal: React.FC<ScanShopQRModalProps> = ({ open, onClose }) => {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualInput, setManualInput] = useState('');
   const [availableShops, setAvailableShops] = useState<string[]>([]);
+  const [verifying, setVerifying] = useState(false);
 
   const stopCamera = () => {
     if (scanTimerRef.current !== null) {
@@ -81,7 +82,8 @@ const ScanShopQRModal: React.FC<ScanShopQRModalProps> = ({ open, onClose }) => {
     setCameraActive(false);
   };
 
-  const openSpecificShop = (rawPayload: string) => {
+  const openSpecificShop = async (rawPayload: string) => {
+    if (verifying) return;
     const shopName = extractShopNameFromQR(rawPayload);
     if (!shopName) {
       toast({
@@ -91,13 +93,26 @@ const ScanShopQRModal: React.FC<ScanShopQRModalProps> = ({ open, onClose }) => {
       });
       return;
     }
-    stopCamera();
-    onClose();
-    toast({
-      title: `🏪 Opening ${shopName}`,
-      description: 'Loading 3D Store View...',
-    });
-    navigate(`/store-map/${encodeURIComponent(shopName)}`);
+
+    setVerifying(true);
+    try {
+      await api.get(`/shop-config/public/${encodeURIComponent(shopName)}`);
+      stopCamera();
+      onClose();
+      toast({
+        title: `✓ Verified Shop: ${shopName}`,
+        description: 'Opening 3D Store View...',
+      });
+      navigate(`/store-map/${encodeURIComponent(shopName)}`);
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: 'Shop QR Not Recognized',
+        description: `"${shopName}" was not found. Please scan a valid Store QR code.`,
+      });
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const startCamera = async () => {
