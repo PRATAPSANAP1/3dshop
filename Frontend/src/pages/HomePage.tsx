@@ -384,7 +384,7 @@ const HomePage = () => {
                 onClick={() => navigate('/catalog')}
                 className="h-14 px-10 rounded-2xl border border-slate-200 bg-white text-slate-900 font-black uppercase tracking-widest text-xs hover:bg-slate-50 transition-all shadow-sm"
               >
-                View All Products
+                Online Shopping
               </Button>
             </div>
           </motion.div>
