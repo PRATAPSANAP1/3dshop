@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -13,8 +14,10 @@ import {
   LayoutGrid,
   HelpCircle,
   Settings,
+  QrCode,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import ScanShopQRModal from "@/components/ScanShopQRModal";
 
 const navItems = [
   { to: "/catalog",    icon: Search,       label: "Products",         color: "text-orange-500", bg: "bg-orange-500/10",  activeBg: "bg-gradient-to-r from-orange-500/15 to-amber-500/10" },
@@ -34,10 +37,29 @@ const bottomItems = [
 export const ShopperSidebarContent = () => {
   const location = useLocation();
   const { user, logout } = useAuth();
+  const [isScanQROpen, setIsScanQROpen] = useState(false);
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden">
-      <div className="px-6 pt-4 pb-2">
+      <ScanShopQRModal open={isScanQROpen} onClose={() => setIsScanQROpen(false)} />
+
+      <div className="px-3 pt-3 pb-1">
+        <button
+          type="button"
+          onClick={() => setIsScanQROpen(true)}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-md shadow-orange-500/20 transition-all active:scale-[0.98]"
+        >
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 shrink-0">
+            <QrCode className="h-[18px] w-[18px] text-white" />
+          </div>
+          <div className="flex-1 min-w-0 text-left">
+            <p className="text-[13px] font-black leading-none uppercase tracking-wider">Scan Shop QR</p>
+            <p className="text-[10px] text-orange-100 font-medium mt-0.5 truncate">Open 3D Store View</p>
+          </div>
+        </button>
+      </div>
+
+      <div className="px-6 pt-3 pb-2">
         <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em]">Navigation</p>
       </div>
 
