@@ -4,13 +4,14 @@ import { ArrowRight, Box, Shield, Truck, Zap, BarChart3, QrCode } from 'lucide-r
 import { Button } from '@/components/ui/button';
 import { useState, useEffect } from 'react';
 import api from '@/lib/api';
+import ScanShopQRModal from '@/components/ScanShopQRModal';
 
 const FEATURES = [
   { icon: Box, title: 'Immersive 3D Shopping', desc: 'Walk through aisles in a spatial 3D environment', color: 'text-orange-500', bg: 'bg-orange-50' },
   { icon: Zap, title: 'Instant Search', desc: 'SKU-level search with real-time results', color: 'text-purple-500', bg: 'bg-purple-50' },
   { icon: Shield, title: 'Secure Payments', desc: 'UPI, Card & Netbanking via Razorpay', color: 'text-emerald-500', bg: 'bg-emerald-50' },
   { icon: Truck, title: 'Live Tracking', desc: 'Real-time delivery status with OTP verification', color: 'text-blue-500', bg: 'bg-blue-50' },
-  { icon: BarChart3, title: 'AI Analytics', desc: 'Heatmaps, footfall tracking & zone efficiency', color: 'text-amber-500', bg: 'bg-amber-50' },
+  { icon: BarChart3, title: 'Live Store Insights', desc: 'Heatmaps, footfall tracking & zone efficiency', color: 'text-amber-500', bg: 'bg-amber-50' },
   { icon: QrCode, title: 'Scanner & POS', desc: 'Dual-mode QR for billing or stock updates', color: 'text-rose-500', bg: 'bg-rose-50' },
 ];
 
@@ -21,6 +22,7 @@ const fadeUp = {
 
 export default function Landing() {
   const [productCount, setProductCount] = useState<number | null>(null);
+  const [isScanQROpen, setIsScanQROpen] = useState(false);
 
   useEffect(() => {
     api.get('/public/all')
@@ -29,6 +31,7 @@ export default function Landing() {
   }, []);
   return (
     <div className="min-h-screen bg-white">
+      <ScanShopQRModal open={isScanQROpen} onClose={() => setIsScanQROpen(false)} />
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-orange-500/5 via-transparent to-transparent" />
@@ -53,11 +56,13 @@ export default function Landing() {
               Walk through immersive 3D aisles, grab products spatially, and checkout seamlessly — all from your browser.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link to="/shop-viewer">
-                <Button size="lg" className="bg-orange-500 hover:bg-slate-900 text-white font-black px-8 h-12 text-base gap-2 transition-all border-none">
-                  Enter 3D Store <ArrowRight size={18} />
-                </Button>
-              </Link>
+              <Button
+                size="lg"
+                onClick={() => setIsScanQROpen(true)}
+                className="bg-orange-500 hover:bg-slate-900 text-white font-black px-8 h-12 text-base gap-2 transition-all border-none"
+              >
+                <QrCode size={18} /> Enter 3D Store <ArrowRight size={18} />
+              </Button>
               <Link to="/catalog">
                 <Button size="lg" variant="outline" className="h-12 text-base px-8 border-slate-200 hover:bg-slate-50 font-bold">
                   Browse Catalog

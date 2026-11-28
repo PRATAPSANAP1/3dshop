@@ -8,6 +8,8 @@ import Product from '../models/Product';
 import Notification from '../models/Notification';
 import { createAuditLog } from '../middleware/audit';
 import { resolveShop } from '../utils/shopResolver';
+import { generateProductImageUrl } from '../utils/productImageHelper';
+import { invalidateCachePrefix } from '../utils/cache';
 
 export const getProductsByRack = async (req: Request, res: Response) => {
   try {
@@ -53,10 +55,11 @@ export const createProduct = async (req: Request, res: Response) => {
       : rawShopId;
 
     const qrCode = crypto.randomBytes(16).toString('hex');
+    const resolvedImage = imageUrl || image || generateProductImageUrl(productName, category);
     const product = new Product({
       productName, category, price, quantity, minStockLevel, expiryDate, rackId, shelfNumber, columnNumber, brand, size, qrCode,
-      imageUrl: imageUrl || image || '',
-      image: imageUrl || image || '',
+      imageUrl: resolvedImage,
+      image: resolvedImage,
       floor: Number(floor) || 1,
       shopId
     });
@@ -78,6 +81,7 @@ export const createProduct = async (req: Request, res: Response) => {
       changes: { qty: quantity, price }
     });
 
+    invalidateCachePrefix('public:');
     res.status(201).json(product);
   } catch (error) {
     res.status(500).json({ message: 'Server error', error });
@@ -116,6 +120,7 @@ export const updateProduct = async (req: Request, res: Response) => {
         });
     }
 
+    invalidateCachePrefix('public:');
     res.json(product);
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
@@ -139,6 +144,7 @@ export const deleteProduct = async (req: Request, res: Response) => {
          entityName: product.productName
        });
     }
+    invalidateCachePrefix('public:');
     res.json({ message: 'Product deleted' });
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
@@ -165,6 +171,7 @@ export const scanQR = async (req: Request, res: Response) => {
       });
     }
 
+    invalidateCachePrefix('public:');
     res.json(product);
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
@@ -207,6 +214,7 @@ export const updateStockByQR = async (req: Request, res: Response) => {
       changes: { delta: Number(quantityChange), newStock: product.quantity }
     });
 
+    invalidateCachePrefix('public:');
     res.json(product);
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
@@ -217,6 +225,7 @@ export const getProductById = async (req: Request, res: Response) => {
   try {
     const product = await Product.findById(req.params.id).populate('rackId');
     if (!product) return res.status(404).json({ message: 'Product not found' });
+    invalidateCachePrefix('public:');
     res.json(product);
   } catch (error) {
     res.status(500).json({ message: 'Server error' });

@@ -18,5 +18,7 @@ const rackSchema = new mongoose.Schema({
   timestamps: true
 });
 
+rackSchema.index({ shopId: 1, floor: 1 });
+
 const Rack = mongoose.model('Rack', rackSchema);
 export default Rack;

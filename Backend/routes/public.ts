@@ -6,8 +6,9 @@ import ShopConfig from '../models/ShopConfig';
 import User from '../models/User';
 import { resolveShop } from '../utils/shopResolver';
 import { getSmartProductSuggestions, getFrequentlyBoughtTogether } from '../controllers/mlController';
+import { cacheMiddleware } from '../utils/cache';
 
-router.get('/search', async (req: Request, res: Response) => {
+router.get('/search', cacheMiddleware('public:search', 30_000), async (req: Request, res: Response) => {
   try {
     const { query, shopName } = req.query;
     let filter: any = {};
@@ -29,7 +30,7 @@ router.get('/search', async (req: Request, res: Response) => {
   }
 });
 
-router.get('/all', async (req: Request, res: Response) => {
+router.get('/all', cacheMiddleware('public:all', 45_000), async (req: Request, res: Response) => {
   try {
     const products = await Product.find().populate('rackId');
     res.json(products);
@@ -38,7 +39,7 @@ router.get('/all', async (req: Request, res: Response) => {
   }
 });
 
-router.get('/catalog', async (req: Request, res: Response) => {
+router.get('/catalog', cacheMiddleware('public:catalog', 45_000), async (req: Request, res: Response) => {
   try {
     const { category } = req.query;
     const filter: any = {};
@@ -50,7 +51,7 @@ router.get('/catalog', async (req: Request, res: Response) => {
   }
 });
 
-router.get('/racks/:shopName', async (req: Request, res: Response) => {
+router.get('/racks/:shopName', cacheMiddleware('public:racks', 45_000), async (req: Request, res: Response) => {
   try {
     const resolved = await resolveShop(req.params.shopName);
     if (!resolved) return res.status(404).json({ error: 'Shop not found' });
@@ -71,7 +72,7 @@ router.get('/racks', async (req: Request, res: Response) => {
   }
 });
 
-router.get('/products/rack/:rackId', async (req: Request, res: Response) => {
+router.get('/products/rack/:rackId', cacheMiddleware('public:rack-products', 45_000), async (req: Request, res: Response) => {
   try {
     const products = await Product.find({ rackId: req.params.rackId });
     res.json(products);
@@ -90,7 +91,7 @@ router.get('/shop', async (req: Request, res: Response) => {
 });
 
 // Smart Product Suggestions (Apriori & Complementary Engine)
-router.get('/suggestions', getSmartProductSuggestions);
+router.get('/suggestions', cacheMiddleware('public:suggestions', 60_000), getSmartProductSuggestions);
 router.post('/suggestions', getSmartProductSuggestions);
 router.get('/suggestions/product/:productId', getFrequentlyBoughtTogether);
 

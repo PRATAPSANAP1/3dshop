@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Box, Text } from '@react-three/drei';
+import { Box, Plane, Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { getApiUrl } from '@/lib/api';
 
@@ -205,29 +205,32 @@ export const ProductBoxMesh: React.FC<ProductBoxMeshProps> = ({
           : undefined
       }
     >
-      {/* Main product box with product image mapped directly on faces */}
-      <Box args={size} castShadow receiveShadow>
-        <meshStandardMaterial
-          map={activeTexture}
-          color={boxTint}
-          roughness={0.35}
-          metalness={0.05}
-          transparent={dimmed}
-          opacity={dimmed ? 0.22 : 1}
-        />
+      {/* Slim shelf base stand + crisp product image displayed directly instead of chunky box */}
+      <Box args={[size[0] * 0.75, 0.024, 0.14]} position={[0, -size[1] / 2 + 0.012, 0]} castShadow>
+        <meshStandardMaterial color={dimmed ? '#475569' : '#e2e8f0'} roughness={0.4} metalness={0.2} transparent={dimmed} opacity={dimmed ? 0.25 : 0.9} />
       </Box>
 
-      {/* Glowing selection/search halo frame without obscuring the product image */}
+      <Plane args={[size[0] * 0.92, size[1] * 0.92]} position={[0, 0.01, 0]}>
+        <meshBasicMaterial
+          map={activeTexture}
+          color={boxTint}
+          side={THREE.DoubleSide}
+          transparent
+          opacity={dimmed ? 0.25 : 1}
+        />
+      </Plane>
+
+      {/* Glowing selection/search halo border around the product image */}
       {glow && (
-        <Box args={[size[0] + 0.04, size[1] + 0.04, size[2] + 0.04]}>
+        <Plane args={[size[0] + 0.06, size[1] + 0.06]} position={[0, 0.01, -0.01]}>
           <meshStandardMaterial
             ref={highlightRef}
             color="#22c55e"
             emissive="#22c55e"
             emissiveIntensity={1}
-            wireframe
+            side={THREE.DoubleSide}
           />
-        </Box>
+        </Plane>
       )}
 
       {/* Crisp product name label above box */}

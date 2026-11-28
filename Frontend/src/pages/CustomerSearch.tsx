@@ -1035,6 +1035,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               width={shopConfig?.width || 30}
               depth={shopConfig?.depth || 20}
               shopName={shopName || 'SOHO'}
+              totalFloors={availableFloors.length}
+              currentFloor={selectedFloor}
               exitPosition={
                 (() => {
                   const ex = currentFloorDoors.find(d => d.doorType === 'exit') || doors.find(d => d.doorType === 'exit');

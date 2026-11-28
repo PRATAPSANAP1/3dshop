@@ -5,11 +5,12 @@ import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
 import {
   Search, ShoppingCart, Bell, User, ChevronRight,
-  Package, Truck, ArrowRight, BarChart3, Box,
+  Package, Truck, ArrowRight, BarChart3, Box, QrCode,
   X, ShieldCheck, Clock, Heart, Apple, Cpu, Shirt, Layers, Zap, ShoppingBag
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Hero3DScene from '@/components/Hero3DScene';
+import ScanShopQRModal from '@/components/ScanShopQRModal';
 
 interface Product {
   _id: string;
@@ -202,6 +203,7 @@ const HomePage = () => {
   const [trending, setTrending] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isScanQROpen, setIsScanQROpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -259,13 +261,14 @@ const HomePage = () => {
     { icon: Search, title: 'Instant Search', desc: 'SKU-level search with real-time results', color: 'text-purple-500', bg: 'bg-purple-50' },
     { icon: ShieldCheck, title: 'Secure Payments', desc: 'UPI, Card & Netbanking via Razorpay', color: 'text-emerald-500', bg: 'bg-emerald-50' },
     { icon: Truck, title: 'Live Tracking', desc: 'Real-time delivery with OTP verification', color: 'text-blue-500', bg: 'bg-blue-50' },
-    { icon: BarChart3, title: 'AI Analytics', desc: 'Heatmaps, footfall & zone efficiency', color: 'text-amber-500', bg: 'bg-amber-50' },
+    { icon: BarChart3, title: 'Live Store Insights', desc: 'Heatmaps, footfall & zone efficiency', color: 'text-amber-500', bg: 'bg-amber-50' },
     { icon: Package, title: 'Scanner & POS', desc: 'Dual-mode QR for billing or stock updates', color: 'text-rose-500', bg: 'bg-rose-50' },
   ];
 
   return (
     <div className="min-h-screen bg-white">
       <MobileSearchOverlay isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      <ScanShopQRModal open={isScanQROpen} onClose={() => setIsScanQROpen(false)} />
 
       {/* ── STICKY NAVBAR ── */}
       <motion.nav
@@ -291,6 +294,15 @@ const HomePage = () => {
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
+            <button
+              onClick={() => setIsScanQROpen(true)}
+              className="h-10 px-3 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200/70 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider transition-all"
+              title="Scan Shop QR"
+            >
+              <QrCode size={16} />
+              <span className="hidden sm:inline">Scan Shop QR</span>
+            </button>
+
             <button onClick={() => setIsSearchOpen(true)} className="lg:hidden h-10 w-10 flex items-center justify-center text-slate-400 hover:text-orange-500 transition-colors">
               <Search size={22} />
             </button>
@@ -363,10 +375,10 @@ const HomePage = () => {
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
               <Button
-                onClick={() => user ? navigate('/shop-experience') : navigate('/login')}
+                onClick={() => setIsScanQROpen(true)}
                 className="h-14 px-10 rounded-2xl bg-primary hover:bg-primary-hover text-white font-black uppercase tracking-widest text-xs transition-all gap-3 group border-none shadow-xl shadow-primary/20"
               >
-                Enter 3D Store <ArrowRight size={18} className="group-hover:translate-x-2 transition-transform" />
+                <QrCode size={18} /> Scan Shop QR <ArrowRight size={18} className="group-hover:translate-x-2 transition-transform" />
               </Button>
               <Button
                 onClick={() => navigate('/catalog')}

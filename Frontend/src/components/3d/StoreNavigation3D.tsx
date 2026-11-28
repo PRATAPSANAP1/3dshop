@@ -493,8 +493,10 @@ export const StoreInteriorDecor3D: React.FC<{
   width: number;
   depth: number;
   shopName?: string;
+  totalFloors?: number;
+  currentFloor?: number;
   exitPosition?: [number, number];
-}> = ({ width, depth, shopName = 'SHOWROOM', exitPosition }) => {
+}> = ({ width, depth, shopName = 'SHOWROOM', totalFloors = 1, currentFloor = 1, exitPosition }) => {
   const wallHeight = 4.6;
   const halfW = width / 2;
   const halfD = depth / 2;
@@ -663,6 +665,35 @@ export const StoreInteriorDecor3D: React.FC<{
           BILLING COUNTER
         </Text>
       </group>
+
+      {/* Multi-Floor Stairs / Lift Transition Zone when store has 2+ floors */}
+      {totalFloors > 1 && (
+        <group position={[halfW - 1.8, 0, -halfD + 2.2]}>
+          <Plane args={[2.2, 2.2]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <meshBasicMaterial color="#0ea5e9" transparent opacity={0.18} />
+          </Plane>
+          {[0, 1, 2, 3].map((step) => (
+            <Box
+              key={`stair-${step}`}
+              args={[1.4, 0.22, 0.38]}
+              position={[0, 0.11 + step * 0.22, 0.55 - step * 0.36]}
+              castShadow
+            >
+              <meshStandardMaterial color={step % 2 === 0 ? '#e2e8f0' : '#cbd5e1'} roughness={0.45} />
+            </Box>
+          ))}
+          <Text
+            position={[0, 1.45, 0]}
+            fontSize={0.22}
+            color="#0284c7"
+            fontWeight="900"
+            anchorX="center"
+            anchorY="bottom"
+          >
+            {`STAIRS / LIFT (FL ${currentFloor}/${totalFloors})`}
+          </Text>
+        </group>
+      )}
     </group>
   );
 };

@@ -32,6 +32,12 @@ const productSchema = new mongoose.Schema({
   timestamps: true
 });
 
+productSchema.index({ shopId: 1, rackId: 1 });
+productSchema.index({ shopId: 1, floor: 1 });
+productSchema.index({ shopId: 1, category: 1 });
+productSchema.index({ shopId: 1, productName: 1 });
+productSchema.index({ productName: 'text', category: 'text' });
+
 const Product = mongoose.model('Product', productSchema);
 export default Product;
 

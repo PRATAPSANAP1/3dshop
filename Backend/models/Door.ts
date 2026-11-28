@@ -13,5 +13,7 @@ const doorSchema = new mongoose.Schema({
   timestamps: true
 });
 
+doorSchema.index({ shopId: 1, floor: 1 });
+
 const Door = mongoose.model('Door', doorSchema);
 export default Door;
