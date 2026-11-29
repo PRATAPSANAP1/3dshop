@@ -16,4 +16,7 @@ const shopSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+shopSchema.index({ ownerUserId: 1 });
+shopSchema.index({ isActive: 1 });
+
 export default mongoose.model('Shop', shopSchema);

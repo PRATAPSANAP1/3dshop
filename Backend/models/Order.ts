@@ -93,5 +93,10 @@ const orderSchema = new mongoose.Schema({
   timestamps: true,
 });
 
+orderSchema.index({ shopId: 1, createdAt: -1 });
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ shopId: 1, orderStatus: 1 });
+orderSchema.index({ 'orderItems.product': 1 });
+
 const Order = mongoose.model('Order', orderSchema);
 export default Order;

@@ -86,7 +86,16 @@ const StockTransfer = lazy(() => import("./pages/Godown/Transfer"));
 const GodownReports = lazy(() => import("./pages/Godown/Reports"));
 const GodownSettings = lazy(() => import("./pages/Godown/Settings"));
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60_000,
+      gcTime: 5 * 60_000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
