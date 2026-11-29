@@ -107,8 +107,16 @@ const Wishlist = () => {
                   exit={{ opacity: 0, scale: 0.8, x: 20 }}
                   className="group relative bg-white rounded-[2.5rem] border border-slate-100 overflow-hidden shadow-[0_10px_40px_-15px_rgba(0,0,0,0.05)] hover:border-orange-100 hover:bg-orange-50/10 hover:-translate-y-3 transition-all duration-500"
                 >
-                  <div className="relative aspect-[4/5] bg-slate-50 flex items-center justify-center">
-                     <ShoppingBag size={64} className="text-slate-100 group-hover:scale-125 group-hover:rotate-6 transition-transform duration-700" />
+                  <div className="relative aspect-[4/5] bg-slate-50 flex items-center justify-center overflow-hidden">
+                     {p.imageUrl || p.image ? (
+                       <img
+                         src={p.imageUrl || p.image}
+                         alt={p.productName}
+                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                       />
+                     ) : (
+                       <ShoppingBag size={64} className="text-slate-200 group-hover:scale-125 group-hover:rotate-6 transition-transform duration-700" />
+                     )}
                      
                      <div className="absolute top-4 left-4 md:top-6 md:left-6">
                         <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white/90 backdrop-blur-xl rounded-full border border-slate-100 shadow-sm flex items-center gap-1.5 md:gap-2">

@@ -129,7 +129,15 @@ const Deals = () => {
                        onClick={() => navigate(`/product/${p._id}`)}
                     >
                        <div className="relative h-1/2 bg-slate-50 flex items-center justify-center overflow-hidden">
-                          <ShoppingBag size={48} className="text-slate-100 group-hover:scale-125 transition-all duration-1000" />
+                          {p.imageUrl || p.image ? (
+                            <img
+                              src={p.imageUrl || p.image}
+                              alt={p.productName}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                            />
+                          ) : (
+                            <ShoppingBag size={48} className="text-slate-200 group-hover:scale-125 transition-all duration-1000" />
+                          )}
                           <div className="absolute top-5 left-5 px-3 py-1 bg-red-500 text-white text-[9px] font-black uppercase tracking-widest rounded-full shadow-sm shadow-red-500/30">
                              Flash Deal
                           </div>

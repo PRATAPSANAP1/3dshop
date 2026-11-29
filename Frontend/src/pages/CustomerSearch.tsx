@@ -1163,6 +1163,35 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                   Next: <span className="text-orange-600">{optimizedRoute[activeRouteStepIndex].product.productName}</span> ({optimizedRoute[activeRouteStepIndex].rackName})
                 </p>
               )}
+              {(() => {
+                const otherFloors = Array.from(
+                  new Set(
+                    optimizedRoute
+                      .map((s) => Number(s.product.floor || s.product.rackId?.floor) || 1)
+                      .filter((fl) => fl !== selectedFloor)
+                  )
+                ).sort((a, b) => a - b);
+                if (otherFloors.length === 0) return null;
+                return (
+                  <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-slate-100">
+                    {otherFloors.map((fl) => {
+                      const count = optimizedRoute.filter(
+                        (s) => (Number(s.product.floor || s.product.rackId?.floor) || 1) === fl
+                      ).length;
+                      return (
+                        <button
+                          key={`switch-fl-${fl}`}
+                          type="button"
+                          onClick={() => setSelectedFloor(fl)}
+                          className="px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[9px] font-black uppercase tracking-wider transition-colors"
+                        >
+                          Switch to Floor {fl} ({count}) →
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </motion.div>
           )}
           <div className="bg-white/90 backdrop-blur-md border border-slate-200 rounded-xl px-3 py-1.5 text-[10px] font-black text-slate-600 uppercase tracking-wider w-fit shadow-sm">
@@ -1371,7 +1400,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
             initial={{ opacity: 0, y: 50, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 50, scale: 0.95 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[75] w-[95vw] max-w-xl bg-white/95 backdrop-blur-2xl border-2 border-orange-300 rounded-[2rem] shadow-2xl p-4 sm:p-5"
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[75] w-[94vw] max-w-xl bg-white/95 backdrop-blur-2xl border-2 border-orange-300 rounded-[2rem] shadow-2xl p-4 sm:p-5"
           >
             <div className="flex items-center justify-between pb-2 mb-3 border-b border-orange-100">
               <div className="flex items-center gap-2">

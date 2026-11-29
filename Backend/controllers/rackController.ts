@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import Rack from '../models/Rack';
 import Product from '../models/Product';
 import { resolveShop } from '../utils/shopResolver';
+import { invalidateCachePrefix } from '../utils/cache';
 
 export const getRacks = async (req: Request, res: Response) => {
   try {
@@ -62,6 +63,7 @@ export const createRack = async (req: Request, res: Response) => {
     
     const rack = new Rack(rackData);
     await rack.save();
+    invalidateCachePrefix('public:');
     res.status(201).json(rack);
   } catch (error) {
     console.error('[CREATE_RACK_ERROR]:', error);
@@ -77,6 +79,7 @@ export const updateRack = async (req: Request, res: Response) => {
       req.body,
       { new: true }
     );
+    invalidateCachePrefix('public:');
     res.json(rack);
   } catch (error) {
     console.error('[UPDATE_RACK_ERROR]:', error);
@@ -88,6 +91,7 @@ export const deleteRack = async (req: Request, res: Response) => {
   try {
     const shopId = (req as any).shopId || req.user?._id;
     await Rack.findOneAndDelete({ _id: req.params.id, shopId });
+    invalidateCachePrefix('public:');
     res.json({ message: 'Rack deleted' });
   } catch (error) {
     console.error('[DELETE_RACK_ERROR]:', error);

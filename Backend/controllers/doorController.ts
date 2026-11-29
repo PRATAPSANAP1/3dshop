@@ -4,6 +4,7 @@ import Door from '../models/Door';
 import User from '../models/User';
 import { resolveShop } from '../utils/shopResolver';
 import Shop from '../models/Shop';
+import { invalidateCachePrefix } from '../utils/cache';
 
 export const getDoors = async (req: Request, res: Response) => {
   try {
@@ -42,6 +43,7 @@ export const createDoor = async (req: Request, res: Response) => {
 
     const door = new Door(doorData);
     await door.save();
+    invalidateCachePrefix('public:');
     return res.status(201).json(door);
   } catch (error: any) {
     console.error('[CREATE_DOOR_ERROR]:', error);
@@ -57,6 +59,7 @@ export const deleteDoor = async (req: Request, res: Response) => {
     const shopId = (req as any).shopId || req.user?._id;
     if (!shopId) return res.status(400).json({ message: 'Shop ID required' });
     await Door.findOneAndDelete({ _id: req.params.id, shopId });
+    invalidateCachePrefix('public:');
     res.json({ message: 'Door deleted' });
   } catch (error) {
     console.error('[DELETE_DOOR_ERROR]:', error);

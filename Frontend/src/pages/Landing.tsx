@@ -77,12 +77,25 @@ export default function Landing() {
             transition={{ delay: 0.3, duration: 0.7 }}
             className="mt-16 max-w-4xl mx-auto"
           >
-            <div className="bg-white rounded-2xl p-1 shadow-sm border border-slate-100">
-              <div className="rounded-xl bg-slate-50 overflow-hidden aspect-video flex items-center justify-center relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-orange-500/5 via-transparent to-purple-500/5" />
-                <div className="text-center relative z-10">
-                  <div className="text-8xl mb-4 animate-bounce">🏪</div>
-                  <p className="text-slate-400 text-sm font-medium">Click "Enter 3D Store" to explore</p>
+            <div className="bg-white rounded-3xl p-2 shadow-xl shadow-slate-200/50 border border-slate-100">
+              <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 overflow-hidden aspect-video flex flex-col items-center justify-center relative p-8 text-white">
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(249,115,22,0.22),transparent_55%)]" />
+                <div className="relative z-10 text-center max-w-lg space-y-4">
+                  <div className="h-16 w-16 mx-auto rounded-2xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center">
+                    <QrCode size={32} className="text-orange-400" />
+                  </div>
+                  <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tight">
+                    Scan Any Store QR to Navigate in 3D
+                  </h3>
+                  <p className="text-slate-300 text-sm font-medium">
+                    View real product photos on every shelf, get smart pairing recommendations, and follow Google Maps-style arrows to every item.
+                  </p>
+                  <Button
+                    onClick={() => setIsScanQROpen(true)}
+                    className="bg-orange-500 hover:bg-orange-600 text-white font-black uppercase tracking-widest text-xs px-6 h-11 rounded-xl gap-2"
+                  >
+                    <QrCode size={16} /> Open QR Scanner
+                  </Button>
                 </div>
               </div>
             </div>
