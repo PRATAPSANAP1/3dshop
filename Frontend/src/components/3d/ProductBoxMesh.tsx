@@ -44,28 +44,20 @@ function createFallbackPackageTexture(product: ProductBoxData, accentColor: stri
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    // Clean white packaging background
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 256, 256);
+    // Transparent background (no square card behind product)
+    ctx.clearRect(0, 0, 256, 256);
 
-    // Top accent header band
+    // Clean rounded product silhouette
     ctx.fillStyle = accentColor;
-    ctx.fillRect(0, 0, 256, 54);
-
-    // Category pill text
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText((product.category || 'ITEM').toUpperCase().slice(0, 14), 128, 34);
-
-    // Center badge circle
-    ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
-    ctx.arc(128, 126, 46, 0, Math.PI * 2);
+    ctx.roundRect(54, 24, 148, 208, 28);
     ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = accentColor;
-    ctx.stroke();
+
+    // Inner label badge
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.roundRect(68, 76, 120, 108, 16);
+    ctx.fill();
 
     // Product initials
     const initials = (product.productName || 'P')
@@ -75,20 +67,14 @@ function createFallbackPackageTexture(product: ProductBoxData, accentColor: stri
       .join('');
     ctx.fillStyle = '#0f172a';
     ctx.font = '900 32px sans-serif';
-    ctx.fillText(initials || 'P', 128, 138);
+    ctx.textAlign = 'center';
+    ctx.fillText(initials || 'P', 128, 128);
 
     // Product name
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 20px sans-serif';
-    const label = (product.productName || 'Product').slice(0, 16);
-    ctx.fillText(label, 128, 204);
-
-    // Price tag
-    if (product.price !== undefined) {
-      ctx.fillStyle = accentColor;
-      ctx.font = '900 22px sans-serif';
-      ctx.fillText(`₹${product.price}`, 128, 236);
-    }
+    ctx.fillStyle = accentColor;
+    ctx.font = 'bold 16px sans-serif';
+    const label = (product.productName || 'Product').slice(0, 12);
+    ctx.fillText(label, 128, 164);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -209,27 +195,14 @@ export const ProductBoxMesh: React.FC<ProductBoxMeshProps> = ({
           : undefined
       }
     >
-      {/* Slim shelf base stand + framed product photo card */}
-      <Box args={[size[0] * 0.78, 0.024, 0.14]} position={[0, -size[1] / 2 + 0.012, 0]} castShadow>
-        <meshStandardMaterial color={dimmed ? '#475569' : accentColor} roughness={0.35} metalness={0.2} transparent={dimmed} opacity={dimmed ? 0.25 : 0.85} />
-      </Box>
-
-      {/* Crisp white retail backing card */}
-      <Plane args={[size[0] * 0.96, size[1] * 0.96]} position={[0, 0.01, -0.004]}>
-        <meshBasicMaterial
-          color={dimmed ? '#334155' : '#ffffff'}
-          side={THREE.DoubleSide}
-          transparent
-          opacity={dimmed ? 0.2 : 0.95}
-        />
-      </Plane>
-
-      <Plane args={[size[0] * 0.88, size[1] * 0.88]} position={[0, 0.01, 0.002]}>
+      {/* Transparent product cutout displayed directly on shelf with zero background */}
+      <Plane args={[size[0] * 0.96, size[1] * 0.96]} position={[0, 0.01, 0]}>
         <meshBasicMaterial
           map={activeTexture}
           color={boxTint}
           side={THREE.DoubleSide}
           transparent
+          alphaTest={0.08}
           opacity={dimmed ? 0.25 : 1}
         />
       </Plane>

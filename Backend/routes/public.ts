@@ -7,6 +7,7 @@ import User from '../models/User';
 import { resolveShop } from '../utils/shopResolver';
 import { getSmartProductSuggestions, getFrequentlyBoughtTogether } from '../controllers/mlController';
 import { cacheMiddleware } from '../utils/cache';
+import { renderProductSvg } from '../utils/productImageHelper';
 
 router.get('/search', cacheMiddleware('public:search', 30_000), async (req: Request, res: Response) => {
   try {
@@ -94,6 +95,19 @@ router.get('/shop', async (req: Request, res: Response) => {
 router.get('/suggestions', cacheMiddleware('public:suggestions', 60_000), getSmartProductSuggestions);
 router.post('/suggestions', getSmartProductSuggestions);
 router.get('/suggestions/product/:productId', getFrequentlyBoughtTogether);
+
+// Transparent-background product visual SVG tailored to each product
+router.get('/product-visual', (req: Request, res: Response) => {
+  const name = String(req.query.name || 'Product');
+  const category = String(req.query.category || 'Store');
+  const id = String(req.query.id || '');
+  const svg = renderProductSvg(name, category, id);
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.send(svg);
+});
 
 // CORS-safe Image Proxy for 3D WebGL Product Box Textures
 router.get('/image-proxy', async (req: Request, res: Response) => {
