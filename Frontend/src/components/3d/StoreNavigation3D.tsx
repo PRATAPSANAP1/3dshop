@@ -373,8 +373,8 @@ export const AttractiveRackFrame3D: React.FC<{
   isHighlighted = false,
 }) => {
   const shelfHeight = height / shelves;
-  const headerColor = isHighlighted ? '#22c55e' : dimmed ? '#94a3b8' : '#27272a';
-  const accentStripColor = isHighlighted ? '#22c55e' : dimmed ? '#94a3b8' : color;
+  const headerColor = isHighlighted ? '#22c55e' : dimmed ? '#94a3b8' : (color || '#EA580C');
+  const accentStripColor = isHighlighted ? '#22c55e' : dimmed ? '#94a3b8' : (color || '#EA580C');
 
   return (
     <group>
@@ -512,9 +512,49 @@ export const StoreInteriorDecor3D: React.FC<{
 
   const checkoutX = exitPosition ? exitPosition[0] + (exitPosition[0] > 0 ? -2.4 : 2.4) : -width / 4;
   const checkoutZ = exitPosition ? exitPosition[1] : -halfD + 2.2;
+  const emblemRef = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    if (emblemRef.current) {
+      emblemRef.current.rotation.y = clock.getElapsedTime() * 0.8;
+      emblemRef.current.position.y = 1.65 + Math.sin(clock.getElapsedTime() * 2) * 0.12;
+    }
+  });
+
+  const plantPositions: [number, number][] = [
+    [-halfW + 1.1, halfD - 1.1],
+    [halfW - 1.1, halfD - 1.1],
+    [-halfW + 1.1, -halfD + 1.1],
+    [halfW - 1.1, -halfD + 1.1],
+  ];
 
   return (
     <group>
+      {/* Sleek center aisle runner carpet */}
+      <Plane args={[Math.min(4.2, width * 0.28), depth - 2.4]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+        <meshStandardMaterial color="#e7dfd3" roughness={0.85} />
+      </Plane>
+      <Plane args={[Math.min(4.45, width * 0.3), depth - 2.2]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
+        <meshStandardMaterial color="#f97316" transparent opacity={0.18} />
+      </Plane>
+
+      {/* Potted indoor plants in corners for lively boutique atmosphere */}
+      {plantPositions.map(([px, pz], idx) => (
+        <group key={`plant-${idx}`} position={[px, 0, pz]}>
+          <mesh position={[0, 0.25, 0]} castShadow>
+            <cylinderGeometry args={[0.26, 0.2, 0.5, 12]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 0.65, 0]} castShadow>
+            <sphereGeometry args={[0.34, 12, 12]} />
+            <meshStandardMaterial color="#16a34a" roughness={0.65} />
+          </mesh>
+          <mesh position={[0.14, 0.85, 0.08]} castShadow>
+            <sphereGeometry args={[0.22, 10, 10]} />
+            <meshStandardMaterial color="#22c55e" roughness={0.65} />
+          </mesh>
+        </group>
+      ))}
       {/* Inward-facing architectural matte white walls (never block external camera angles) */}
       <Plane args={[width, wallHeight]} position={[0, wallHeight / 2, -halfD]} rotation={[0, 0, 0]}>
         <meshStandardMaterial color="#f1f5f9" roughness={0.7} side={THREE.FrontSide} />
@@ -624,7 +664,7 @@ export const StoreInteriorDecor3D: React.FC<{
         </group>
       ))}
 
-      {/* Center Showroom Espresso Seating Bench & Stepped Display Riser */}
+      {/* Center Showroom Display Island with Rotating 3D Emblem */}
       <group position={[0, 0, -halfD + 5.5]}>
         <Box args={[1.6, 0.42, 0.75]} position={[0, 0.21, 0]} castShadow receiveShadow>
           <meshStandardMaterial color="#4a2c1d" roughness={0.65} />
@@ -635,6 +675,17 @@ export const StoreInteriorDecor3D: React.FC<{
         <Box args={[0.7, 0.42, 0.85]} position={[-1.0, 0.21, -1.35]} castShadow receiveShadow>
           <meshStandardMaterial color="#3b2114" roughness={0.55} />
         </Box>
+        {/* Animated floating holographic store emblem */}
+        <group ref={emblemRef} position={[0, 1.65, -1.35]}>
+          <mesh>
+            <octahedronGeometry args={[0.32]} />
+            <meshStandardMaterial color="#f97316" emissive="#f97316" emissiveIntensity={0.65} metalness={0.7} roughness={0.2} />
+          </mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.52, 0.025, 8, 32]} />
+            <meshBasicMaterial color="#38bdf8" />
+          </mesh>
+        </group>
       </group>
 
       {/* Sleek Retail Checkout / Billing Counter near Exit */}

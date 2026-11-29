@@ -107,6 +107,7 @@ export const ProductBoxMesh: React.FC<ProductBoxMeshProps> = ({
   showLabel = true,
 }) => {
   const [imageTexture, setImageTexture] = useState<THREE.Texture | null>(null);
+  const [hovered, setHovered] = useState(false);
   const highlightRef = useRef<THREE.MeshStandardMaterial>(null);
 
   const resolvedUrl = useMemo(
@@ -180,7 +181,8 @@ export const ProductBoxMesh: React.FC<ProductBoxMeshProps> = ({
 
   return (
     <group
-      position={position}
+      position={[position[0], position[1] + (hovered ? 0.04 : 0), position[2]]}
+      scale={hovered ? 1.09 : 1}
       onClick={
         onClick
           ? (e) => {
@@ -193,6 +195,7 @@ export const ProductBoxMesh: React.FC<ProductBoxMeshProps> = ({
         onClick
           ? (e) => {
               e.stopPropagation();
+              setHovered(true);
               document.body.style.cursor = 'pointer';
             }
           : undefined
@@ -200,17 +203,28 @@ export const ProductBoxMesh: React.FC<ProductBoxMeshProps> = ({
       onPointerOut={
         onClick
           ? () => {
+              setHovered(false);
               document.body.style.cursor = 'auto';
             }
           : undefined
       }
     >
-      {/* Slim shelf base stand + crisp product image displayed directly instead of chunky box */}
-      <Box args={[size[0] * 0.75, 0.024, 0.14]} position={[0, -size[1] / 2 + 0.012, 0]} castShadow>
-        <meshStandardMaterial color={dimmed ? '#475569' : '#e2e8f0'} roughness={0.4} metalness={0.2} transparent={dimmed} opacity={dimmed ? 0.25 : 0.9} />
+      {/* Slim shelf base stand + framed product photo card */}
+      <Box args={[size[0] * 0.78, 0.024, 0.14]} position={[0, -size[1] / 2 + 0.012, 0]} castShadow>
+        <meshStandardMaterial color={dimmed ? '#475569' : accentColor} roughness={0.35} metalness={0.2} transparent={dimmed} opacity={dimmed ? 0.25 : 0.85} />
       </Box>
 
-      <Plane args={[size[0] * 0.92, size[1] * 0.92]} position={[0, 0.01, 0]}>
+      {/* Crisp white retail backing card */}
+      <Plane args={[size[0] * 0.96, size[1] * 0.96]} position={[0, 0.01, -0.004]}>
+        <meshBasicMaterial
+          color={dimmed ? '#334155' : '#ffffff'}
+          side={THREE.DoubleSide}
+          transparent
+          opacity={dimmed ? 0.2 : 0.95}
+        />
+      </Plane>
+
+      <Plane args={[size[0] * 0.88, size[1] * 0.88]} position={[0, 0.01, 0.002]}>
         <meshBasicMaterial
           map={activeTexture}
           color={boxTint}
@@ -219,6 +233,25 @@ export const ProductBoxMesh: React.FC<ProductBoxMeshProps> = ({
           opacity={dimmed ? 0.25 : 1}
         />
       </Plane>
+
+      {/* Price tag pill at bottom-right of shelf card */}
+      {!dimmed && product?.price !== undefined && (
+        <group position={[0, -size[1] / 2 + 0.06, 0.02]}>
+          <Box args={[Math.min(size[0] * 0.65, 0.38), 0.09, 0.01]}>
+            <meshBasicMaterial color="#0f172a" />
+          </Box>
+          <Text
+            position={[0, 0, 0.01]}
+            fontSize={0.058}
+            color="#fbbf24"
+            fontWeight="900"
+            anchorX="center"
+            anchorY="middle"
+          >
+            {`₹${product.price}`}
+          </Text>
+        </group>
+      )}
 
       {/* Glowing selection/search halo border around the product image */}
       {glow && (

@@ -1,10 +1,10 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Box, Text, Plane, Environment, ContactShadows, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import API from '@/lib/api';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, MapPin, Package, AlertCircle, X, ShoppingCart, Heart, Store, ChevronRight, QrCode, Route, Footprints, CheckCircle2, ListOrdered, Plus, Trash2, Sparkles, Check, Layers } from 'lucide-react';
+import { Search, MapPin, Package, AlertCircle, X, ShoppingCart, Heart, Store, ChevronRight, QrCode, Route, Footprints, CheckCircle2, ListOrdered, Plus, Trash2, Sparkles, Check, Layers, Eye, Compass } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -147,6 +147,50 @@ const SupermarketRack = ({ rack, products, isHighlighted, highlightedProductId, 
   );
 };
 
+const CameraPresetRig = ({
+  mode,
+  controlsRef,
+  isMobile,
+}: {
+  mode: 'showroom' | 'walk' | 'map';
+  controlsRef: React.RefObject<any>;
+  isMobile: boolean;
+}) => {
+  const { camera } = useThree();
+  const isAnimating = useRef(false);
+  const targetPos = useRef(new THREE.Vector3(0, 13, 19));
+  const targetLook = useRef(new THREE.Vector3(0, 0.8, 0));
+
+  useEffect(() => {
+    if (mode === 'walk') {
+      targetPos.current.set(0, 2.3, 9.5);
+      targetLook.current.set(0, 1.8, -6);
+    } else if (mode === 'map') {
+      targetPos.current.set(0, isMobile ? 30 : 25, 2.5);
+      targetLook.current.set(0, 0, 0);
+    } else {
+      targetPos.current.set(0, isMobile ? 22 : 12, isMobile ? 22 : 18);
+      targetLook.current.set(0, 0.8, 0);
+    }
+    isAnimating.current = true;
+  }, [mode, isMobile]);
+
+  useFrame((_, delta) => {
+    if (!isAnimating.current) return;
+    const step = Math.min(1, delta * 5);
+    camera.position.lerp(targetPos.current, step);
+    if (controlsRef.current) {
+      controlsRef.current.target.lerp(targetLook.current, step);
+      controlsRef.current.update();
+    }
+    if (camera.position.distanceTo(targetPos.current) < 0.08) {
+      isAnimating.current = false;
+    }
+  });
+
+  return null;
+};
+
 interface CustomerSearchProps {
   isQRMode?: boolean;
 }
@@ -183,6 +227,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
   const [completedItemIds, setCompletedItemIds] = useState<Set<string>>(new Set());
   const [showShoppingListPanel, setShowShoppingListPanel] = useState(false);
   const [activeRouteStepIndex, setActiveRouteStepIndex] = useState(0);
+  const [cameraMode, setCameraMode] = useState<'showroom' | 'walk' | 'map'>('showroom');
+  const orbitControlsRef = useRef<any>(null);
   const [activeSuggestion, setActiveSuggestion] = useState<{ sourceProduct: Product; items: any[] } | null>(null);
   const [modalSuggestions, setModalSuggestions] = useState<any[]>([]);
   const [searchSuggestions, setSearchSuggestions] = useState<any[]>([]);
@@ -984,12 +1030,39 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
           </motion.div>
         )}
 
+        {/* Camera View Mode Switcher */}
+        <div className="absolute top-16 left-4 z-20 flex items-center gap-1 bg-white/90 backdrop-blur-xl p-1 rounded-2xl border border-slate-200/80 shadow-md">
+          {[
+            { id: 'showroom' as const, label: 'Showroom', icon: Store },
+            { id: 'walk' as const, label: 'Walk Inside', icon: Eye },
+            { id: 'map' as const, label: 'Top Map', icon: Compass },
+          ].map((preset) => {
+            const active = cameraMode === preset.id;
+            const Icon = preset.icon;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => setCameraMode(preset.id)}
+                className={`px-2.5 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all ${
+                  active
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Icon size={12} className={active ? 'text-orange-400' : 'text-slate-400'} />
+                <span>{preset.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
           <Canvas
             shadows={!isMobile}
-            frameloop={shoppingList.length > 0 || showArrow ? 'always' : 'demand'}
+            frameloop="always"
             performance={{ min: 0.5 }}
             camera={{
-              position: isMobile ? [0, 22, 22] : [0, 13, 19],
+              position: isMobile ? [0, 22, 22] : [0, 12, 18],
               fov: isMobile ? 55 : 46
             }}
             style={{ background: 'linear-gradient(180deg, #f8fafc 0%, #ede7dc 100%)' }}
@@ -1105,11 +1178,13 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               stopLabels={routeStopLabels}
             />
 
+            <CameraPresetRig mode={cameraMode} controlsRef={orbitControlsRef} isMobile={isMobile} />
             <OrbitControls
-              maxPolarAngle={Math.PI / 2.1}
-              minDistance={5}
+              ref={orbitControlsRef}
+              maxPolarAngle={Math.PI / 2.05}
+              minDistance={2.5}
               maxDistance={40}
-              target={[0, 0, 0]}
+              target={[0, 0.8, 0]}
               enableDamping
               dampingFactor={0.05}
             />
