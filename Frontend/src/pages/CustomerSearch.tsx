@@ -4,7 +4,7 @@ import { OrbitControls, Box, Text, Plane, Environment, ContactShadows, Line } fr
 import * as THREE from 'three';
 import API from '@/lib/api';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, MapPin, Package, AlertCircle, X, ShoppingCart, Heart, Store, ChevronRight, QrCode, Route, Footprints, CheckCircle2, ListOrdered, Plus, Trash2, Sparkles, Check, Layers, Eye, Compass } from 'lucide-react';
+import { Search, MapPin, Package, AlertCircle, X, ShoppingCart, Heart, Store, ChevronRight, QrCode, Route, Footprints, CheckCircle2, ListOrdered, Plus, Trash2, Sparkles, Check, Layers, Eye, Compass, Maximize2, Minimize2 } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -229,6 +229,22 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
   const [activeRouteStepIndex, setActiveRouteStepIndex] = useState(0);
   const [cameraMode, setCameraMode] = useState<'showroom' | 'walk' | 'map'>('showroom');
   const orbitControlsRef = useRef<any>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      containerRef.current?.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
   const [activeSuggestion, setActiveSuggestion] = useState<{ sourceProduct: Product; items: any[] } | null>(null);
   const [modalSuggestions, setModalSuggestions] = useState<any[]>([]);
   const [searchSuggestions, setSearchSuggestions] = useState<any[]>([]);
@@ -681,7 +697,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
   };
 
   return (
-    <div className="relative flex flex-col overflow-hidden bg-slate-50 h-full w-full">
+    <div ref={containerRef} className="relative flex flex-col overflow-hidden bg-slate-50 h-[100dvh] w-full">
       <AnimatePresence>
         {isLoading && (
           <motion.div
@@ -949,7 +965,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         </div>
       </motion.div>
 
-      <div className={`relative overflow-hidden w-full ${isMobile ? 'h-[75vh]' : 'flex-1 min-h-[500px]'}`} style={{ margin: 0 }}>
+      <div className={`relative overflow-hidden w-full ${isMobile ? 'h-[75vh]' : 'flex-1 min-h-0'}`} style={{ margin: 0 }}>
         {/* Floating Store Floor Switcher Bar */}
         <div className="absolute top-4 left-4 z-20 flex flex-wrap items-center gap-1.5 bg-white/90 backdrop-blur-xl p-1.5 rounded-2xl border border-slate-200/80 shadow-lg">
           <div className="flex items-center gap-1.5 px-2 text-slate-500">
@@ -1055,6 +1071,17 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               </button>
             );
           })}
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              className="px-2.5 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 text-slate-600 hover:bg-slate-100 transition-all border-l border-slate-200/80 ml-0.5 pl-3"
+            >
+              {isFullscreen ? <Minimize2 size={12} className="text-orange-500" /> : <Maximize2 size={12} className="text-slate-500" />}
+              <span>{isFullscreen ? 'Exit' : 'Full'}</span>
+            </button>
+          )}
         </div>
 
           <Canvas
