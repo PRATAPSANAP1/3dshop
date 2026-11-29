@@ -281,7 +281,7 @@ const HomePage = () => {
             <div className="h-10 w-10 bg-primary rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary/20 group-hover:rotate-6 transition-transform">
               <Zap size={20} fill="currentColor" />
             </div>
-            <span className="text-xl md:text-2xl font-black text-slate-900 tracking-tighter">3D<span className="text-primary uppercase italic">shop.</span></span>
+            <span className="text-xl md:text-2xl font-black text-slate-900 tracking-tighter">3D<span className="text-primary uppercase italic">shop</span></span>
           </Link>
 
           <div className="hidden lg:flex flex-1 max-w-xl mx-8">
@@ -452,7 +452,7 @@ const HomePage = () => {
             <div className="h-12 w-12 md:h-14 md:w-14 bg-orange-500 rounded-2xl md:rounded-[1.5rem] flex items-center justify-center font-black mb-6 md:mb-8 text-xl text-white shadow-lg shadow-orange-500/20">
               <Zap size={24} fill="currentColor" />
             </div>
-            <h2 className="text-2xl md:text-4xl font-black mb-4 md:mb-6 uppercase tracking-tighter italic">3D<span className="text-orange-500">shop.</span></h2>
+            <h2 className="text-2xl md:text-4xl font-black mb-4 md:mb-6 uppercase tracking-tighter italic">3D<span className="text-orange-500">shop</span></h2>
             <p className="text-slate-500 text-sm md:text-base font-semibold max-w-sm mb-8 md:mb-12 leading-relaxed">
               Experience the future of commerce with our immersive 3D spatial storefront. Shop smarter, track live, and receive securely.
             </p>

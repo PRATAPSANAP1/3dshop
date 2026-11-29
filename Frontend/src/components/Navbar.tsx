@@ -27,7 +27,7 @@ const Navbar = () => {
             3D
           </div>
           <span className="text-lg font-black tracking-tighter text-slate-900">
-            3D<span className="text-orange-500">shop.</span>
+            3D<span className="text-orange-500">shop</span>
           </span>
         </Link>
 
