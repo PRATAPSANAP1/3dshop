@@ -39,7 +39,7 @@ const VISUAL_SPECS: VisualSpec[] = [
   { keywords: ['curd', 'dahi', 'yogurt', 'yoghurt'], type: 'jar', primary: '#f8fafc', secondary: '#bae6fd', accent: '#0ea5e9', emoji: '🥣' },
   { keywords: ['ice cream', 'kulfi', 'dessert', 'gulab jamun', 'rasgulla'], type: 'cup', primary: '#fce7f3', secondary: '#f472b6', accent: '#db2777', emoji: '🍨' },
   { keywords: ['bread', 'pav', 'bun', 'toast', 'rusk'], type: 'loaf', primary: '#fde68a', secondary: '#d97706', accent: '#92400e', emoji: '🍞' },
-  { keywords: ['biscuit', 'cookie', 'oreo', 'parle', 'marie', 'bourbon', 'cracker'], type: 'cookie', primary: '#fed7aa', secondary: '#ea580c', accent: '#9a3412', emoji: '🍪' },
+  { keywords: ['biscuit', 'cookie', '20-20', '20 20', 'oreo', 'parle', 'marie', 'bourbon', 'good day', 'monaco', 'krackjack', 'cracker', 'hide'], type: 'cookie', primary: '#fed7aa', secondary: '#ea580c', accent: '#9a3412', emoji: '🍪' },
   { keywords: ['chocolate', 'cadbury', 'dairy milk', 'kitkat', 'cocoa', 'candy', 'sweet'], type: 'chocolate', primary: '#78350f', secondary: '#a855f7', accent: '#fbbf24', emoji: '🍫' },
   { keywords: ['chips', 'lays', 'kurkure', 'nachos', 'popcorn', 'namkeen', 'bhujia', 'snack'], type: 'chips', primary: '#fef08a', secondary: '#ef4444', accent: '#b91c1c', emoji: '🥨' },
   { keywords: ['coffee', 'nescafe', 'bru', 'espresso'], type: 'jar', primary: '#78350f', secondary: '#d97706', accent: '#fef3c7', emoji: '☕' },
@@ -159,27 +159,27 @@ export function renderProductSvg(productName: string = 'Product', category: stri
       break;
     case 'chips':
       shapeSvg = `
-        <path d="M115,65 L285,65 L295,345 L105,345 Z" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="8" stroke-linejoin="round"/>
-        <rect x="115" y="55" width="170" height="20" rx="6" fill="${spec.accent}"/>
-        <rect x="105" y="335" width="190" height="20" rx="6" fill="${spec.accent}"/>
-        <circle cx="200" cy="205" r="70" fill="#ffffff" opacity="0.95"/>
+        <path d="M98,66 L112,56 L126,66 L140,56 L154,66 L168,56 L182,66 L196,56 L210,66 L224,56 L238,66 L252,56 L266,66 L280,56 L294,66 L302,66 Q324,200 302,334 L294,334 L280,344 L266,334 L252,344 L238,334 L224,344 L210,334 L196,344 L182,334 L168,344 L154,334 L140,344 L126,334 L112,344 L98,334 Q76,200 98,66 Z" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="6" stroke-linejoin="round"/>
+        <rect x="98" y="68" width="204" height="16" fill="${spec.accent}" opacity="0.8"/>
+        <rect x="98" y="316" width="204" height="16" fill="${spec.accent}" opacity="0.8"/>
+        <circle cx="200" cy="200" r="76" fill="#ffffff" stroke="${spec.primary}" stroke-width="6"/>
       `;
       break;
     case 'cookie':
       shapeSvg = `
-        <circle cx="200" cy="205" r="130" fill="${spec.primary}" stroke="${spec.secondary}" stroke-width="10"/>
-        <circle cx="155" cy="155" r="14" fill="${spec.accent}"/>
-        <circle cx="235" cy="165" r="16" fill="${spec.accent}"/>
-        <circle cx="170" cy="255" r="15" fill="${spec.accent}"/>
-        <circle cx="245" cy="245" r="13" fill="${spec.accent}"/>
-        <rect x="115" y="175" width="170" height="68" rx="16" fill="#ffffff" opacity="0.94"/>
+        <path d="M56,120 L344,120 L356,134 L344,148 L356,162 L344,176 L356,190 L344,204 L356,218 L344,232 L356,246 L344,260 L356,274 L344,284 L56,284 L44,274 L56,260 L44,246 L56,232 L44,218 L56,204 L44,190 L56,176 L44,162 L56,148 L44,134 Z" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="6" stroke-linejoin="round"/>
+        <rect x="58" y="122" width="16" height="160" fill="${spec.accent}" opacity="0.35"/>
+        <rect x="326" y="122" width="16" height="160" fill="${spec.accent}" opacity="0.35"/>
+        <circle cx="302" cy="196" r="34" fill="#d97706" stroke="#92400e" stroke-width="4"/>
+        <circle cx="278" cy="224" r="34" fill="#fbbf24" stroke="#92400e" stroke-width="4"/>
+        <rect x="86" y="156" width="188" height="92" rx="18" fill="#ffffff" stroke="${spec.accent}" stroke-width="5"/>
       `;
       break;
     case 'chocolate':
       shapeSvg = `
-        <rect x="110" y="65" width="180" height="285" rx="20" fill="${spec.primary}" stroke="${spec.accent}" stroke-width="8"/>
-        <rect x="122" y="135" width="156" height="145" rx="16" fill="${spec.secondary}" opacity="0.95"/>
-        <rect x="132" y="155" width="136" height="105" rx="12" fill="#ffffff" opacity="0.94"/>
+        <rect x="88" y="92" width="224" height="216" rx="22" fill="${spec.primary}" stroke="${spec.accent}" stroke-width="7"/>
+        <polygon points="246,92 312,92 312,158" fill="${spec.accent}"/>
+        <rect x="114" y="148" width="172" height="104" rx="16" fill="#ffffff" opacity="0.95"/>
       `;
       break;
     case 'loaf':
