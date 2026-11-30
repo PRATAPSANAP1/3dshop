@@ -5,35 +5,36 @@ import User from '../models/User';
 import Wishlist from '../models/Wishlist';
 import { resolveShop } from '../utils/shopResolver';
 
-// Knowledge base of complementary grocery & supermarket associations
+// Knowledge base of complementary grocery & supermarket associations (ordered by priority)
 export const COMPLEMENTARY_KEYWORDS: Record<string, string[]> = {
-  milk: ['bread', 'biscuit', 'cookie', 'butter', 'cereal', 'tea', 'coffee', 'oats', 'rusk', 'jam', 'egg', 'cheese', 'paneer'],
-  bread: ['butter', 'jam', 'cheese', 'egg', 'milk', 'spread', 'mayo', 'biscuit', 'toast'],
-  biscuit: ['tea', 'coffee', 'milk', 'cookie', 'rusk', 'snack'],
-  cookie: ['milk', 'coffee', 'tea', 'ice cream', 'biscuit'],
-  tea: ['milk', 'sugar', 'biscuit', 'rusk', 'cookie', 'snack', 'ginger'],
-  chai: ['milk', 'sugar', 'biscuit', 'rusk', 'snack'],
-  coffee: ['milk', 'sugar', 'cookie', 'biscuit', 'creamer'],
-  butter: ['bread', 'jam', 'cheese', 'bun', 'toast', 'milk', 'egg'],
-  cheese: ['bread', 'butter', 'pasta', 'pizza', 'crackers', 'sandwich'],
+  milk: ['bread', 'biscuit', 'butter', 'tea', 'coffee', 'sugar', 'cookie', 'oats', 'cereal', 'rusk', 'jam', 'egg'],
+  bread: ['butter', 'milk', 'cheese', 'tea', 'jam', 'egg', 'biscuit', 'spread', 'mayo', 'toast'],
+  biscuit: ['tea', 'milk', 'coffee', 'bread', 'butter', 'cookie', 'rusk', 'snack'],
+  cookie: ['milk', 'tea', 'coffee', 'bread', 'biscuit', 'chocolate'],
+  tea: ['biscuit', 'milk', 'bread', 'sugar', 'rusk', 'cookie', 'snack', 'ginger'],
+  chai: ['biscuit', 'milk', 'bread', 'sugar', 'rusk', 'snack'],
+  coffee: ['milk', 'biscuit', 'bread', 'sugar', 'cookie', 'butter', 'creamer'],
+  butter: ['bread', 'milk', 'biscuit', 'cheese', 'tea', 'jam', 'egg'],
+  cheese: ['bread', 'butter', 'pasta', 'noodle', 'chips', 'milk'],
   egg: ['bread', 'butter', 'milk', 'salt', 'pepper', 'oil'],
-  chips: ['soda', 'coke', 'cold drink', 'pepsi', 'dip', 'salsa', 'juice', 'biscuit'],
-  snack: ['soda', 'cold drink', 'juice', 'tea', 'biscuit'],
+  sugar: ['tea', 'coffee', 'milk', 'biscuit', 'atta', 'flour'],
+  chips: ['chocolate', 'biscuit', 'tea', 'coffee', 'cheese', 'soda', 'coke', 'cold drink', 'juice'],
+  snack: ['tea', 'coffee', 'biscuit', 'chocolate', 'soda', 'cold drink', 'juice'],
   soda: ['chips', 'popcorn', 'snack', 'burger', 'pizza', 'biscuit'],
   coke: ['chips', 'snack', 'burger', 'pizza', 'popcorn'],
   'cold drink': ['chips', 'snack', 'biscuit', 'soda'],
-  pasta: ['sauce', 'cheese', 'olive oil', 'oregano', 'seasoning', 'garlic bread'],
-  noodle: ['sauce', 'ketchup', 'soup', 'cheese', 'chips'],
-  maggi: ['sauce', 'ketchup', 'cheese', 'soup'],
-  rice: ['dal', 'lentil', 'ghee', 'oil', 'spices', 'pickle', 'papad'],
-  dal: ['rice', 'ghee', 'spices', 'oil', 'atta', 'flour'],
-  atta: ['ghee', 'oil', 'salt', 'sugar', 'butter', 'dal'],
-  flour: ['sugar', 'butter', 'baking powder', 'yeast', 'milk', 'egg'],
-  shampoo: ['conditioner', 'soap', 'body wash', 'hair oil', 'serum'],
+  pasta: ['sauce', 'cheese', 'butter', 'olive oil', 'oregano', 'seasoning'],
+  noodle: ['sauce', 'ketchup', 'cheese', 'butter', 'chips', 'soup'],
+  maggi: ['sauce', 'ketchup', 'cheese', 'butter', 'soup'],
+  rice: ['dal', 'lentil', 'ghee', 'oil', 'spices', 'turmeric', 'pickle', 'papad'],
+  dal: ['rice', 'ghee', 'oil', 'spices', 'turmeric', 'atta', 'flour'],
+  atta: ['ghee', 'oil', 'dal', 'salt', 'sugar', 'butter'],
+  flour: ['sugar', 'butter', 'milk', 'egg', 'baking powder', 'yeast'],
+  shampoo: ['soap', 'conditioner', 'hair oil', 'body wash', 'serum'],
   conditioner: ['shampoo', 'hair oil', 'serum'],
-  soap: ['shampoo', 'conditioner', 'body wash', 'lotion', 'towel'],
+  soap: ['shampoo', 'conditioner', 'body wash', 'lotion', 'toothpaste'],
   'body wash': ['lotion', 'loofah', 'shampoo', 'soap'],
-  toothpaste: ['toothbrush', 'mouthwash', 'floss'],
+  toothpaste: ['toothbrush', 'mouthwash', 'soap', 'floss'],
   toothbrush: ['toothpaste', 'mouthwash'],
   apple: ['banana', 'orange', 'fruit', 'milk', 'yogurt', 'honey'],
   fruit: ['yogurt', 'milk', 'honey', 'oats', 'juice'],
@@ -108,7 +109,10 @@ export const getFrequentlyBoughtTogether = async (req: Request, res: Response) =
         const regexPattern = keywords.map(kw => `\\b${kw}`).join('|');
         const filter: any = {
           _id: { $nin: excludeIds },
-          productName: { $regex: regexPattern, $options: 'i' }
+          $or: [
+            { productName: { $regex: regexPattern, $options: 'i' } },
+            { category: { $regex: regexPattern, $options: 'i' } }
+          ]
         };
         if (sourceProduct.shopId) filter.shopId = sourceProduct.shopId;
 
@@ -438,13 +442,17 @@ export const getSmartProductSuggestions = async (req: Request, res: Response) =>
     if (targetShopId) baseFilter.shopId = targetShopId;
     if (excludeIds.size > 0) baseFilter._id = { $nin: Array.from(excludeIds) };
 
-    // Find keyword matches
+    // Find keyword matches (check both productName and category, e.g. "Biscuits" category)
     let keywordCandidates: any[] = [];
-    if (targetKeywords.size > 0) {
-      const regexPattern = Array.from(targetKeywords).map(kw => `\\b${kw}`).join('|');
+    const orderedKeywords = Array.from(targetKeywords);
+    if (orderedKeywords.length > 0) {
+      const regexPattern = orderedKeywords.map(kw => `\\b${kw}`).join('|');
       keywordCandidates = await Product.find({
         ...baseFilter,
-        productName: { $regex: regexPattern, $options: 'i' }
+        $or: [
+          { productName: { $regex: regexPattern, $options: 'i' } },
+          { category: { $regex: regexPattern, $options: 'i' } }
+        ]
       }).populate('rackId').lean();
     }
 
@@ -547,13 +555,16 @@ export const getSmartProductSuggestions = async (req: Request, res: Response) =>
       .map(product => {
         let score = 0;
         let reason = 'Frequently paired together';
+        let matchedKeyword = '';
         const pNameLower = (product.productName || '').toLowerCase();
+        const pCatLower = (product.category || '').toLowerCase();
 
-        let matchesKw = false;
-        for (const kw of targetKeywords) {
-          if (pNameLower.includes(kw)) {
-            matchesKw = true;
-            score += 60;
+        for (let idx = 0; idx < orderedKeywords.length; idx++) {
+          const kw = orderedKeywords[idx];
+          if (pNameLower.includes(kw) || pCatLower.includes(kw)) {
+            matchedKeyword = kw;
+            // Higher score for earlier (higher-priority) complementary keywords, e.g. bread, biscuit, milk, tea
+            score += 80 - Math.min(idx * 3, 30);
             if (sourceProducts.length > 0 && sourceProducts[0].productName) {
               reason = `Goes great with ${sourceProducts[0].productName.split(' ')[0]}`;
             } else {
@@ -569,13 +580,18 @@ export const getSmartProductSuggestions = async (req: Request, res: Response) =>
           reason = `Often bought together (${coCount} orders)`;
         }
 
-        const pCatLower = (product.category || '').toLowerCase();
-        if (sourceCategories.has('dairy') && (pCatLower.includes('bakery') || pCatLower.includes('snack') || pCatLower.includes('breakfast'))) {
-          score += 25;
-        } else if (sourceCategories.has('bakery') && (pCatLower.includes('dairy') || pCatLower.includes('spread') || pCatLower.includes('jam'))) {
-          score += 25;
-        } else if (sourceCategories.has(pCatLower)) {
+        const hasDairySource = Array.from(sourceCategories).some(c => c.includes('dairy'));
+        const hasBakerySource = Array.from(sourceCategories).some(c => c.includes('bakery') || c.includes('bread') || c.includes('biscuit'));
+        const hasTeaSource = Array.from(sourceCategories).some(c => c.includes('tea') || c.includes('coffee'));
+
+        if (hasDairySource && (pCatLower.includes('bakery') || pCatLower.includes('bread') || pCatLower.includes('biscuit') || pCatLower.includes('tea'))) {
           score += 20;
+        } else if (hasBakerySource && (pCatLower.includes('dairy') || pCatLower.includes('tea') || pCatLower.includes('coffee') || pCatLower.includes('spread') || pCatLower.includes('jam'))) {
+          score += 20;
+        } else if (hasTeaSource && (pCatLower.includes('biscuit') || pCatLower.includes('dairy') || pCatLower.includes('bakery') || pCatLower.includes('bread'))) {
+          score += 20;
+        } else if (sourceCategories.has(pCatLower)) {
+          score += 8;
         }
 
         // Boost same floor items
@@ -590,12 +606,37 @@ export const getSmartProductSuggestions = async (req: Request, res: Response) =>
         return {
           ...product,
           suggestionScore: score,
-          suggestionReason: reason
+          suggestionReason: reason,
+          _matchedKeyword: matchedKeyword
         };
       });
 
     scoredList.sort((a, b) => b.suggestionScore - a.suggestionScore);
-    const results = scoredList.slice(0, numLimit);
+
+    // Diversify top recommendations: pick 1 top item per distinct complementary keyword first
+    const diversified: any[] = [];
+    const seenKeywords = new Set<string>();
+    const usedIds = new Set<string>();
+
+    for (const item of scoredList) {
+      if (diversified.length >= numLimit) break;
+      if (item._matchedKeyword && !seenKeywords.has(item._matchedKeyword)) {
+        seenKeywords.add(item._matchedKeyword);
+        usedIds.add(item._id.toString());
+        diversified.push(item);
+      }
+    }
+
+    // Fill remaining slots with next highest-scoring items
+    for (const item of scoredList) {
+      if (diversified.length >= numLimit) break;
+      if (!usedIds.has(item._id.toString())) {
+        usedIds.add(item._id.toString());
+        diversified.push(item);
+      }
+    }
+
+    const results = diversified.map(({ _matchedKeyword, ...rest }) => rest);
 
     res.json(results);
   } catch (err: any) {

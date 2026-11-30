@@ -70,33 +70,34 @@ interface Product {
 }
 
 export const COMPLEMENTARY_KEYWORDS: Record<string, string[]> = {
-  milk: ['bread', 'biscuit', 'cookie', 'butter', 'cereal', 'tea', 'coffee', 'oats', 'rusk', 'jam', 'egg', 'cheese', 'paneer'],
-  bread: ['butter', 'jam', 'cheese', 'egg', 'milk', 'spread', 'mayo', 'biscuit', 'toast'],
-  biscuit: ['tea', 'coffee', 'milk', 'cookie', 'rusk', 'snack'],
-  cookie: ['milk', 'coffee', 'tea', 'ice cream', 'biscuit'],
-  tea: ['milk', 'sugar', 'biscuit', 'rusk', 'cookie', 'snack', 'ginger'],
-  chai: ['milk', 'sugar', 'biscuit', 'rusk', 'snack'],
-  coffee: ['milk', 'sugar', 'cookie', 'biscuit', 'creamer'],
-  butter: ['bread', 'jam', 'cheese', 'bun', 'toast', 'milk', 'egg'],
-  cheese: ['bread', 'butter', 'pasta', 'pizza', 'crackers', 'sandwich'],
+  milk: ['bread', 'biscuit', 'butter', 'tea', 'coffee', 'sugar', 'cookie', 'oats', 'cereal', 'rusk', 'jam', 'egg'],
+  bread: ['butter', 'milk', 'cheese', 'tea', 'jam', 'egg', 'biscuit', 'spread', 'mayo', 'toast'],
+  biscuit: ['tea', 'milk', 'coffee', 'bread', 'butter', 'cookie', 'rusk', 'snack'],
+  cookie: ['milk', 'tea', 'coffee', 'bread', 'biscuit', 'chocolate'],
+  tea: ['biscuit', 'milk', 'bread', 'sugar', 'rusk', 'cookie', 'snack', 'ginger'],
+  chai: ['biscuit', 'milk', 'bread', 'sugar', 'rusk', 'snack'],
+  coffee: ['milk', 'biscuit', 'bread', 'sugar', 'cookie', 'butter', 'creamer'],
+  butter: ['bread', 'milk', 'biscuit', 'cheese', 'tea', 'jam', 'egg'],
+  cheese: ['bread', 'butter', 'pasta', 'noodle', 'chips', 'milk'],
   egg: ['bread', 'butter', 'milk', 'salt', 'pepper', 'oil'],
-  chips: ['soda', 'coke', 'cold drink', 'pepsi', 'dip', 'salsa', 'juice', 'biscuit'],
-  snack: ['soda', 'cold drink', 'juice', 'tea', 'biscuit'],
+  sugar: ['tea', 'coffee', 'milk', 'biscuit', 'atta', 'flour'],
+  chips: ['chocolate', 'biscuit', 'tea', 'coffee', 'cheese', 'soda', 'coke', 'cold drink', 'juice'],
+  snack: ['tea', 'coffee', 'biscuit', 'chocolate', 'soda', 'cold drink', 'juice'],
   soda: ['chips', 'popcorn', 'snack', 'burger', 'pizza', 'biscuit'],
   coke: ['chips', 'snack', 'burger', 'pizza', 'popcorn'],
   'cold drink': ['chips', 'snack', 'biscuit', 'soda'],
-  pasta: ['sauce', 'cheese', 'olive oil', 'oregano', 'seasoning', 'garlic bread'],
-  noodle: ['sauce', 'ketchup', 'soup', 'cheese', 'chips'],
-  maggi: ['sauce', 'ketchup', 'cheese', 'soup'],
-  rice: ['dal', 'lentil', 'ghee', 'oil', 'spices', 'pickle', 'papad'],
-  dal: ['rice', 'ghee', 'spices', 'oil', 'atta', 'flour'],
-  atta: ['ghee', 'oil', 'salt', 'sugar', 'butter', 'dal'],
-  flour: ['sugar', 'butter', 'baking powder', 'yeast', 'milk', 'egg'],
-  shampoo: ['conditioner', 'soap', 'body wash', 'hair oil', 'serum'],
+  pasta: ['sauce', 'cheese', 'butter', 'olive oil', 'oregano', 'seasoning'],
+  noodle: ['sauce', 'ketchup', 'cheese', 'butter', 'chips', 'soup'],
+  maggi: ['sauce', 'ketchup', 'cheese', 'butter', 'soup'],
+  rice: ['dal', 'lentil', 'ghee', 'oil', 'spices', 'turmeric', 'pickle', 'papad'],
+  dal: ['rice', 'ghee', 'oil', 'spices', 'turmeric', 'atta', 'flour'],
+  atta: ['ghee', 'oil', 'dal', 'salt', 'sugar', 'butter'],
+  flour: ['sugar', 'butter', 'milk', 'egg', 'baking powder', 'yeast'],
+  shampoo: ['soap', 'conditioner', 'hair oil', 'body wash', 'serum'],
   conditioner: ['shampoo', 'hair oil', 'serum'],
-  soap: ['shampoo', 'conditioner', 'body wash', 'lotion', 'towel'],
+  soap: ['shampoo', 'conditioner', 'body wash', 'lotion', 'toothpaste'],
   'body wash': ['lotion', 'loofah', 'shampoo', 'soap'],
-  toothpaste: ['toothbrush', 'mouthwash', 'floss'],
+  toothpaste: ['toothbrush', 'mouthwash', 'soap', 'floss'],
   toothbrush: ['toothpaste', 'mouthwash'],
   apple: ['banana', 'orange', 'fruit', 'milk', 'yogurt', 'honey'],
   fruit: ['yogurt', 'milk', 'honey', 'oats', 'juice'],
@@ -125,12 +126,13 @@ export const getClientSideSuggestions = (product: Product, pool: Product[]): Pro
   const pFloor = Number(product.floor || product.rackId?.floor) || 1;
   const isClothing = /cloth|wear|fashion|apparel|ethnic|western/i.test(pCat) || /shirt|jean|pant|kurta|t-shirt|trouser|jacket/i.test(pName);
 
-  const targetKws: string[] = [];
+  const targetKwSet = new Set<string>();
   for (const [k, targets] of Object.entries(COMPLEMENTARY_KEYWORDS)) {
-    if (pName.includes(k)) {
-      targetKws.push(...targets);
+    if (pName.includes(k) || pCat.includes(k)) {
+      targets.forEach(t => targetKwSet.add(t));
     }
   }
+  const targetKws = Array.from(targetKwSet);
 
   const candidates = pool.filter(p => {
     if (p._id === prodId) return false;
@@ -143,23 +145,28 @@ export const getClientSideSuggestions = (product: Product, pool: Product[]): Pro
 
   const scored = candidates.map(c => {
     let score = 0;
+    let matchedKw = '';
     const cName = (c.productName || '').toLowerCase();
     const cCat = (c.category || '').toLowerCase();
     const cFloor = Number(c.floor || c.rackId?.floor) || 1;
 
-    for (const kw of targetKws) {
-      if (cName.includes(kw)) {
-        score += 60;
+    for (let idx = 0; idx < targetKws.length; idx++) {
+      const kw = targetKws[idx];
+      if (cName.includes(kw) || cCat.includes(kw)) {
+        matchedKw = kw;
+        score += 80 - Math.min(idx * 3, 30);
         break;
       }
     }
 
-    if (pCat && cCat === pCat) {
-      score += 25;
-    } else if (pCat.includes('dairy') && (cCat.includes('bakery') || cCat.includes('snack') || cCat.includes('breakfast'))) {
-      score += 30;
-    } else if (pCat.includes('bakery') && (cCat.includes('dairy') || cCat.includes('spread') || cCat.includes('jam'))) {
-      score += 30;
+    if (pCat.includes('dairy') && (cCat.includes('bakery') || cCat.includes('bread') || cCat.includes('biscuit') || cCat.includes('tea'))) {
+      score += 20;
+    } else if ((pCat.includes('bakery') || pCat.includes('bread') || pCat.includes('biscuit')) && (cCat.includes('dairy') || cCat.includes('tea') || cCat.includes('coffee') || cCat.includes('spread') || cCat.includes('jam'))) {
+      score += 20;
+    } else if ((pCat.includes('tea') || pCat.includes('coffee')) && (cCat.includes('biscuit') || cCat.includes('dairy') || cCat.includes('bakery') || cCat.includes('bread'))) {
+      score += 20;
+    } else if (pCat && cCat === pCat) {
+      score += 8;
     }
 
     if (cFloor === pFloor) {
@@ -168,11 +175,34 @@ export const getClientSideSuggestions = (product: Product, pool: Product[]): Pro
 
     if (c.quantity && c.quantity > 0) score += 5;
 
-    return { product: c, score };
+    return { product: c, score, matchedKw };
   });
 
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 4).map(s => s.product);
+
+  // Diversify top 4: pick 1 top item per distinct complementary keyword first
+  const diversified: Product[] = [];
+  const seenKws = new Set<string>();
+  const usedIds = new Set<string>();
+
+  for (const item of scored) {
+    if (diversified.length >= 4) break;
+    if (item.matchedKw && !seenKws.has(item.matchedKw)) {
+      seenKws.add(item.matchedKw);
+      usedIds.add(item.product._id);
+      diversified.push(item.product);
+    }
+  }
+
+  for (const item of scored) {
+    if (diversified.length >= 4) break;
+    if (!usedIds.has(item.product._id)) {
+      usedIds.add(item.product._id);
+      diversified.push(item.product);
+    }
+  }
+
+  return diversified;
 };
 
 export const isRackMatch = (productRack: any, targetRackId: string): boolean => {
