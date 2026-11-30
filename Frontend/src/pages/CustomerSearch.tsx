@@ -326,7 +326,15 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
   const [clickedProductId, setClickedProductId] = useState<string | null>(null);
   const [clickedLegendRackId, setClickedLegendRackId] = useState<string | null>(null);
 
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
+  const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth <= 768 : false));
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth <= 768);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
   const [shopSuggestions, setShopSuggestions] = useState<string[]>([]);
   const [allShopNames, setAllShopNames] = useState<string[]>([]);
   const [showShopDropdown, setShowShopDropdown] = useState(false);
@@ -1127,12 +1135,12 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         </div>
       </motion.div>
 
-      <div className={`relative overflow-hidden w-full ${isMobile ? 'h-[75vh]' : 'flex-1 min-h-0'}`} style={{ margin: 0 }}>
+      <div className="relative overflow-hidden w-full flex-1 min-h-0" style={{ margin: 0 }}>
         {/* Floating Store Floor Switcher Bar */}
-        <div className="absolute top-4 left-4 z-20 flex flex-wrap items-center gap-1.5 bg-white/90 backdrop-blur-xl p-1.5 rounded-2xl border border-slate-200/80 shadow-lg">
-          <div className="flex items-center gap-1.5 px-2 text-slate-500">
-            <Layers size={13} className="text-orange-500" />
-            <span className="text-[9px] font-black uppercase tracking-widest hidden sm:inline">Store Floor</span>
+        <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 flex flex-nowrap overflow-x-auto max-w-[calc(100vw-24px)] no-scrollbar items-center gap-1 sm:gap-1.5 bg-white/95 backdrop-blur-xl p-1 sm:p-1.5 rounded-2xl border border-slate-200/80 shadow-md">
+          <div className="flex items-center gap-1 px-1.5 text-slate-500 shrink-0">
+            <Layers size={12} className="text-orange-500" />
+            <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-widest hidden xs:inline">Floor</span>
           </div>
           {availableFloors.map(fl => {
             const isActive = selectedFloor === fl;
@@ -1141,14 +1149,14 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               <button
                 key={fl}
                 onClick={() => setSelectedFloor(fl)}
-                className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all shrink-0 flex items-center gap-1 sm:gap-1.5 ${
                   isActive
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25 scale-105'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/25 scale-[1.02]'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
-                <span>🏢 {fl === 1 ? 'Floor 1 (Ground)' : `Floor ${fl}`}</span>
-                <span className={`text-[8px] px-1.5 py-0.5 rounded ${isActive ? 'bg-black/15 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                <span>🏢 {fl === 1 ? 'Fl 1' : `Fl ${fl}`}</span>
+                <span className={`text-[8px] px-1 py-0.2 rounded ${isActive ? 'bg-black/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
                   {floorRackCount}
                 </span>
               </button>
@@ -1209,10 +1217,10 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         )}
 
         {/* Camera View Mode Switcher */}
-        <div className="absolute top-16 left-4 z-20 flex items-center gap-1 bg-white/90 backdrop-blur-xl p-1 rounded-2xl border border-slate-200/80 shadow-md">
+        <div className="absolute top-14 sm:top-16 left-3 sm:left-4 z-20 flex items-center gap-1 bg-white/95 backdrop-blur-xl p-1 rounded-2xl border border-slate-200/80 shadow-md">
           {[
             { id: 'showroom' as const, label: 'Showroom', icon: Store },
-            { id: 'walk' as const, label: 'Walk Inside', icon: Eye },
+            { id: 'walk' as const, label: 'Walk', icon: Eye },
             { id: 'map' as const, label: 'Top Map', icon: Compass },
           ].map((preset) => {
             const active = cameraMode === preset.id;
@@ -1222,7 +1230,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                 key={preset.id}
                 type="button"
                 onClick={() => setCameraMode(preset.id)}
-                className={`px-2.5 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all ${
+                className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider flex items-center gap-1 sm:gap-1.5 transition-all ${
                   active
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-slate-100'
@@ -1248,15 +1256,15 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
 
         {/* Real First-Person Walk Controls HUD (Visible in "Walk Inside" mode) */}
         {cameraMode === 'walk' && (
-          <div className="absolute bottom-6 left-6 z-30 flex flex-col gap-2 pointer-events-auto">
+          <div className="absolute bottom-4 sm:bottom-6 left-3 sm:left-6 z-30 flex flex-col gap-1.5 sm:gap-2 pointer-events-auto">
             {/* Control hint badge */}
-            <div className="bg-slate-900/90 backdrop-blur-md text-white px-3 py-2 rounded-2xl shadow-xl border border-slate-800 text-[11px] font-bold flex items-center gap-2">
-              <Footprints size={15} className="text-orange-400 animate-pulse" />
-              <span>Use <strong className="text-orange-400">WASD / Arrow Keys</strong> to walk around aisles</span>
+            <div className="bg-slate-900/90 backdrop-blur-md text-white px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-2xl shadow-xl border border-slate-800 text-[10px] sm:text-[11px] font-bold flex items-center gap-1.5 sm:gap-2 max-w-[280px] sm:max-w-none">
+              <Footprints size={14} className="text-orange-400 animate-pulse shrink-0" />
+              <span>{isMobile ? 'Use buttons below or drag screen' : 'Use WASD / Arrow Keys or buttons below'}</span>
             </div>
 
             {/* Touch/Mouse On-Screen Walking Pad */}
-            <div className="bg-white/90 backdrop-blur-md p-2.5 rounded-3xl shadow-xl border border-slate-200/80 flex flex-col items-center gap-1.5 w-fit">
+            <div className="bg-white/95 backdrop-blur-md p-2 sm:p-2.5 rounded-3xl shadow-xl border border-slate-200/80 flex flex-col items-center gap-1 sm:gap-1.5 w-fit">
               {/* Forward */}
               <button
                 type="button"
@@ -1265,14 +1273,14 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                 onMouseLeave={() => { walkKeysRef.current.forward = false; }}
                 onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.forward = true; }}
                 onTouchEnd={() => { walkKeysRef.current.forward = false; }}
-                className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center hover:bg-orange-500 active:scale-95 transition-all shadow-md"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center hover:bg-orange-500 active:scale-95 transition-all shadow-md"
                 title="Walk Forward (W / Up Arrow)"
               >
-                <ArrowUp size={18} />
+                <ArrowUp size={16} />
               </button>
 
               {/* Left / Backward / Right row */}
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 sm:gap-1.5">
                 <button
                   type="button"
                   onMouseDown={() => { walkKeysRef.current.left = true; }}
@@ -1280,10 +1288,10 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                   onMouseLeave={() => { walkKeysRef.current.left = false; }}
                   onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.left = true; }}
                   onTouchEnd={() => { walkKeysRef.current.left = false; }}
-                  className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center hover:bg-orange-500 hover:text-white active:scale-95 transition-all"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center hover:bg-orange-500 hover:text-white active:scale-95 transition-all"
                   title="Step Left (A)"
                 >
-                  <ArrowLeft size={18} />
+                  <ArrowLeft size={16} />
                 </button>
 
                 <button
@@ -1293,10 +1301,10 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                   onMouseLeave={() => { walkKeysRef.current.backward = false; }}
                   onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.backward = true; }}
                   onTouchEnd={() => { walkKeysRef.current.backward = false; }}
-                  className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center hover:bg-orange-500 active:scale-95 transition-all shadow-md"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center hover:bg-orange-500 active:scale-95 transition-all shadow-md"
                   title="Walk Backward (S / Down Arrow)"
                 >
-                  <ArrowDown size={18} />
+                  <ArrowDown size={16} />
                 </button>
 
                 <button
@@ -1306,15 +1314,15 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                   onMouseLeave={() => { walkKeysRef.current.right = false; }}
                   onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.right = true; }}
                   onTouchEnd={() => { walkKeysRef.current.right = false; }}
-                  className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center hover:bg-orange-500 hover:text-white active:scale-95 transition-all"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center hover:bg-orange-500 hover:text-white active:scale-95 transition-all"
                   title="Step Right (D)"
                 >
-                  <ArrowRight size={18} />
+                  <ArrowRight size={16} />
                 </button>
               </div>
 
               {/* Turn Left / Turn Right row */}
-              <div className="flex items-center gap-1.5 pt-0.5">
+              <div className="flex items-center gap-1 sm:gap-1.5 pt-0.5">
                 <button
                   type="button"
                   onMouseDown={() => { walkKeysRef.current.turnLeft = true; }}
@@ -1322,10 +1330,10 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                   onMouseLeave={() => { walkKeysRef.current.turnLeft = false; }}
                   onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.turnLeft = true; }}
                   onTouchEnd={() => { walkKeysRef.current.turnLeft = false; }}
-                  className="px-2.5 py-1 rounded-xl bg-orange-50 text-orange-600 font-black text-[9px] uppercase tracking-wider flex items-center gap-1 hover:bg-orange-100 active:scale-95"
+                  className="px-2 sm:px-2.5 py-1 rounded-xl bg-orange-50 text-orange-600 font-black text-[8.5px] sm:text-[9px] uppercase tracking-wider flex items-center gap-1 hover:bg-orange-100 active:scale-95"
                   title="Turn View Left (Q / Left Arrow)"
                 >
-                  <RotateCcw size={11} /> Turn L
+                  <RotateCcw size={10} /> Turn L
                 </button>
 
                 <button
@@ -1335,10 +1343,10 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                   onMouseLeave={() => { walkKeysRef.current.turnRight = false; }}
                   onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.turnRight = true; }}
                   onTouchEnd={() => { walkKeysRef.current.turnRight = false; }}
-                  className="px-2.5 py-1 rounded-xl bg-orange-50 text-orange-600 font-black text-[9px] uppercase tracking-wider flex items-center gap-1 hover:bg-orange-100 active:scale-95"
+                  className="px-2 sm:px-2.5 py-1 rounded-xl bg-orange-50 text-orange-600 font-black text-[8.5px] sm:text-[9px] uppercase tracking-wider flex items-center gap-1 hover:bg-orange-100 active:scale-95"
                   title="Turn View Right (E / Right Arrow)"
                 >
-                  Turn R <RotateCcw size={11} className="scale-x-[-1]" />
+                  Turn R <RotateCcw size={10} className="scale-x-[-1]" />
                 </button>
               </div>
             </div>
