@@ -1053,20 +1053,56 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
   };
 
   const handleSearch = async () => {
-    if (!searchQuery) {
+    const q = searchQuery.trim();
+    if (!q) {
       setFoundProduct(null);
       setNotFound(false);
       setShowArrow(false);
       return;
     }
+
+    // 1. First check loaded in-memory products for instantaneous and accurate match
+    const lowerQ = q.toLowerCase();
+    let localMatch = allProducts.find(p => p.productName.toLowerCase() === lowerQ);
+    if (!localMatch) {
+      localMatch = allProducts.find(p => p.productName.toLowerCase().includes(lowerQ));
+    }
+    if (!localMatch) {
+      localMatch = allProducts.find(p => (p.category && p.category.toLowerCase().includes(lowerQ)) || (p.brand && p.brand.toLowerCase().includes(lowerQ)));
+    }
+
+    if (localMatch) {
+      setFoundProduct(localMatch);
+      setNotFound(false);
+      setShowArrow(true);
+      setFilteredProducts([]);
+      setShowAllProducts(false);
+
+      const prodFloor = Number(localMatch.floor || localMatch.rackId?.floor) || 1;
+      if (prodFloor !== selectedFloor) {
+        setSelectedFloor(prodFloor);
+        toast({
+          title: `🏢 Switched to Floor ${prodFloor}`,
+          description: `${localMatch.productName} is located on Floor ${prodFloor} (${localMatch.rackId?.rackName || 'Rack'})`
+        });
+      }
+      fetchSuggestionsForProduct(localMatch, true);
+      setTimeout(() => setShowArrow(false), 20000);
+      return;
+    }
+
+    // 2. If not found in loaded store memory, fallback to backend search API
     try {
-      const { data } = await API.get(`/public/search?query=${searchQuery}&shopName=${shopName}`);
-      if (data.length > 0) {
+      const shopParam = shopName ? `&shopName=${encodeURIComponent(shopName)}` : '';
+      const { data } = await API.get(`/public/search?query=${encodeURIComponent(q)}${shopParam}`);
+      if (Array.isArray(data) && data.length > 0) {
         const prod = data[0];
         setFoundProduct(prod);
         setNotFound(false);
         setShowArrow(true);
         setFilteredProducts([]);
+        setShowAllProducts(false);
+
         const prodFloor = Number(prod.floor || prod.rackId?.floor) || 1;
         if (prodFloor !== selectedFloor) {
           setSelectedFloor(prodFloor);
@@ -1083,6 +1119,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         setShowArrow(false);
       }
     } catch (error) {
+      setFoundProduct(null);
       setNotFound(true);
       setShowArrow(false);
     }
