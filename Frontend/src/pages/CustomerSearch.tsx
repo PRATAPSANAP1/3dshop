@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Box, Text, Plane, Environment, ContactShadows, Line } from '@react-three/drei';
+import { OrbitControls, Box, Text, Plane, Environment, ContactShadows, Line, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import API from '@/lib/api';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -69,26 +69,190 @@ interface Product {
   rackId?: Rack;
 }
 
-const BouncingArrow = ({ height, rackName }: any) => {
-  const ref = useRef<any>();
+export const COMPLEMENTARY_KEYWORDS: Record<string, string[]> = {
+  milk: ['bread', 'biscuit', 'cookie', 'butter', 'cereal', 'tea', 'coffee', 'oats', 'rusk', 'jam', 'egg', 'cheese', 'paneer'],
+  bread: ['butter', 'jam', 'cheese', 'egg', 'milk', 'spread', 'mayo', 'biscuit', 'toast'],
+  biscuit: ['tea', 'coffee', 'milk', 'cookie', 'rusk', 'snack'],
+  cookie: ['milk', 'coffee', 'tea', 'ice cream', 'biscuit'],
+  tea: ['milk', 'sugar', 'biscuit', 'rusk', 'cookie', 'snack', 'ginger'],
+  chai: ['milk', 'sugar', 'biscuit', 'rusk', 'snack'],
+  coffee: ['milk', 'sugar', 'cookie', 'biscuit', 'creamer'],
+  butter: ['bread', 'jam', 'cheese', 'bun', 'toast', 'milk', 'egg'],
+  cheese: ['bread', 'butter', 'pasta', 'pizza', 'crackers', 'sandwich'],
+  egg: ['bread', 'butter', 'milk', 'salt', 'pepper', 'oil'],
+  chips: ['soda', 'coke', 'cold drink', 'pepsi', 'dip', 'salsa', 'juice', 'biscuit'],
+  snack: ['soda', 'cold drink', 'juice', 'tea', 'biscuit'],
+  soda: ['chips', 'popcorn', 'snack', 'burger', 'pizza', 'biscuit'],
+  coke: ['chips', 'snack', 'burger', 'pizza', 'popcorn'],
+  'cold drink': ['chips', 'snack', 'biscuit', 'soda'],
+  pasta: ['sauce', 'cheese', 'olive oil', 'oregano', 'seasoning', 'garlic bread'],
+  noodle: ['sauce', 'ketchup', 'soup', 'cheese', 'chips'],
+  maggi: ['sauce', 'ketchup', 'cheese', 'soup'],
+  rice: ['dal', 'lentil', 'ghee', 'oil', 'spices', 'pickle', 'papad'],
+  dal: ['rice', 'ghee', 'spices', 'oil', 'atta', 'flour'],
+  atta: ['ghee', 'oil', 'salt', 'sugar', 'butter', 'dal'],
+  flour: ['sugar', 'butter', 'baking powder', 'yeast', 'milk', 'egg'],
+  shampoo: ['conditioner', 'soap', 'body wash', 'hair oil', 'serum'],
+  conditioner: ['shampoo', 'hair oil', 'serum'],
+  soap: ['shampoo', 'conditioner', 'body wash', 'lotion', 'towel'],
+  'body wash': ['lotion', 'loofah', 'shampoo', 'soap'],
+  toothpaste: ['toothbrush', 'mouthwash', 'floss'],
+  toothbrush: ['toothpaste', 'mouthwash'],
+  apple: ['banana', 'orange', 'fruit', 'milk', 'yogurt', 'honey'],
+  fruit: ['yogurt', 'milk', 'honey', 'oats', 'juice'],
+  chocolate: ['biscuit', 'cookie', 'milk', 'ice cream', 'cake'],
+  sauce: ['bread', 'noodle', 'chips', 'pasta', 'cheese'],
+  kurta: ['dupatta', 'leggings', 'palazzo', 'salwar', 'jhumka', 'earrings', 'sandals'],
+  kurtis: ['leggings', 'jeans', 'dupatta', 'palazzo'],
+  shirt: ['trousers', 'jeans', 'chinos', 'jacket', 'belt', 'shoes'],
+  't-shirt': ['jeans', 'shorts', 'jacket', 'sneakers', 'hoodie'],
+  tshirt: ['jeans', 'shorts', 'jacket', 'sneakers', 'hoodie'],
+  jeans: ['t-shirt', 'shirt', 'jacket', 'belt', 'sneakers', 'top'],
+  trousers: ['shirt', 'belt', 'formal shoes', 'blazer'],
+  jacket: ['t-shirt', 'jeans', 'hoodie', 'boots'],
+  hoodie: ['joggers', 'jeans', 't-shirt', 'sneakers'],
+  sweatshirt: ['joggers', 'jeans', 'sneakers'],
+  activewear: ['track pant', 't-shirt', 'shorts', 'shoes'],
+  saree: ['blouse', 'petticoat', 'bangles', 'necklace'],
+  dress: ['heels', 'jacket', 'handbag', 'earrings']
+};
+
+export const getClientSideSuggestions = (product: Product, pool: Product[]): Product[] => {
+  if (!product || !pool || pool.length === 0) return [];
+  const prodId = product._id;
+  const pName = (product.productName || '').toLowerCase();
+  const pCat = (product.category || '').toLowerCase();
+  const pFloor = Number(product.floor || product.rackId?.floor) || 1;
+  const isClothing = /cloth|wear|fashion|apparel|ethnic|western/i.test(pCat) || /shirt|jean|pant|kurta|t-shirt|trouser|jacket/i.test(pName);
+
+  const targetKws: string[] = [];
+  for (const [k, targets] of Object.entries(COMPLEMENTARY_KEYWORDS)) {
+    if (pName.includes(k)) {
+      targetKws.push(...targets);
+    }
+  }
+
+  const candidates = pool.filter(p => {
+    if (p._id === prodId) return false;
+    const cat = (p.category || '').toLowerCase();
+    const name = (p.productName || '').toLowerCase();
+    const isTargetClothing = /cloth|wear|fashion|apparel|ethnic|western/i.test(cat) || /shirt|jean|pant|kurta|t-shirt|trouser|jacket/i.test(name);
+    if (isClothing !== isTargetClothing) return false;
+    return true;
+  });
+
+  const scored = candidates.map(c => {
+    let score = 0;
+    const cName = (c.productName || '').toLowerCase();
+    const cCat = (c.category || '').toLowerCase();
+    const cFloor = Number(c.floor || c.rackId?.floor) || 1;
+
+    for (const kw of targetKws) {
+      if (cName.includes(kw)) {
+        score += 60;
+        break;
+      }
+    }
+
+    if (pCat && cCat === pCat) {
+      score += 25;
+    } else if (pCat.includes('dairy') && (cCat.includes('bakery') || cCat.includes('snack') || cCat.includes('breakfast'))) {
+      score += 30;
+    } else if (pCat.includes('bakery') && (cCat.includes('dairy') || cCat.includes('spread') || cCat.includes('jam'))) {
+      score += 30;
+    }
+
+    if (cFloor === pFloor) {
+      score += 15;
+    }
+
+    if (c.quantity && c.quantity > 0) score += 5;
+
+    return { product: c, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 4).map(s => s.product);
+};
+
+export const isRackMatch = (productRack: any, targetRackId: string): boolean => {
+  if (!productRack || !targetRackId) return false;
+  if (typeof productRack === 'string') return productRack === targetRackId;
+  if (productRack._id) return productRack._id.toString() === targetRackId.toString();
+  return String(productRack) === String(targetRackId);
+};
+
+const BouncingArrow = ({ height, rackName, productName }: { height: number; rackName: string; productName?: string | null }) => {
+  const groupRef = useRef<any>();
+  const torusRef = useRef<any>();
+
   useFrame(({ clock }) => {
-    if (ref.current) {
-      ref.current.position.y = height / 2 + 1.2 + Math.sin(clock.getElapsedTime() * 3) * 0.25;
+    const t = clock.getElapsedTime();
+    if (groupRef.current) {
+      groupRef.current.position.y = height / 2 + 1.25 + Math.sin(t * 3.8) * 0.28;
+    }
+    if (torusRef.current) {
+      const s = 1 + Math.sin(t * 4) * 0.15;
+      torusRef.current.scale.set(s, s, s);
     }
   });
+
   return (
-    <group ref={ref}>
-      <mesh rotation={[Math.PI, 0, 0]}>
-        <coneGeometry args={[0.3, 0.6, 8]} />
-        <meshBasicMaterial color="#EA580C" />
+    <group ref={groupRef}>
+      {/* Downward pointing high-visibility cone arrow */}
+      <mesh rotation={[Math.PI, 0, 0]} position={[0, 0, 0]}>
+        <coneGeometry args={[0.38, 0.75, 16]} />
+        <meshStandardMaterial
+          color="#f97316"
+          emissive="#ea580c"
+          emissiveIntensity={0.8}
+          roughness={0.2}
+          metalness={0.1}
+        />
       </mesh>
-      <mesh position={[0, 0.5, 0]}>
-        <cylinderGeometry args={[0.08, 0.08, 0.5, 8]} />
-        <meshBasicMaterial color="#EA580C" />
+      {/* Upper cylinder stem */}
+      <mesh position={[0, 0.65, 0]}>
+        <cylinderGeometry args={[0.1, 0.1, 0.55, 16]} />
+        <meshStandardMaterial
+          color="#f97316"
+          emissive="#ea580c"
+          emissiveIntensity={0.6}
+          roughness={0.2}
+        />
       </mesh>
-      <Text position={[0, 1.1, 0]} fontSize={0.25} color="#EA580C" fontWeight="bold" anchorX="center" anchorY="bottom">
-        {rackName}
-      </Text>
+      {/* Pulsing neon target beacon ring */}
+      <mesh ref={torusRef} rotation={[Math.PI / 2, 0, 0]} position={[0, -0.05, 0]}>
+        <torusGeometry args={[0.55, 0.045, 16, 32]} />
+        <meshBasicMaterial color="#22c55e" />
+      </mesh>
+      {/* Floating 360° Billboard labels visible from any angle */}
+      <Billboard position={[0, 1.35, 0]} follow={true} lockX={false} lockY={false} lockZ={false}>
+        <Text
+          fontSize={0.34}
+          color="#ffffff"
+          fontWeight="black"
+          anchorX="center"
+          anchorY="bottom"
+          outlineWidth={0.06}
+          outlineColor="#ea580c"
+        >
+          {`📍 ${rackName}`}
+        </Text>
+        {productName && (
+          <Text
+            position={[0, -0.32, 0]}
+            fontSize={0.22}
+            color="#fef08a"
+            fontWeight="bold"
+            anchorX="center"
+            anchorY="top"
+            outlineWidth={0.04}
+            outlineColor="#7c2d12"
+          >
+            {productName.length > 24 ? productName.slice(0, 22) + '…' : productName}
+          </Text>
+        )}
+      </Billboard>
     </group>
   );
 };
@@ -98,6 +262,7 @@ const SupermarketRack = ({
   products,
   isHighlighted,
   highlightedProductId,
+  targetProductName,
   setSelectedProduct,
   searchActive,
   clickedProductId,
@@ -181,7 +346,7 @@ const SupermarketRack = ({
         );
       })}
 
-      {isHighlighted && <BouncingArrow height={height} rackName={rack.rackName} />}
+      {isHighlighted && <BouncingArrow height={height} rackName={rack.rackName} productName={targetProductName} />}
     </group>
   );
 };
@@ -470,14 +635,23 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
           setActiveSuggestion({ sourceProduct: product, items: data });
         }
       } else {
-        setModalSuggestions([]);
+        const fallback = getClientSideSuggestions(product, allProducts);
+        setModalSuggestions(fallback);
+        if (showFloatingBanner && fallback.length > 0) {
+          setActiveSuggestion({ sourceProduct: product, items: fallback });
+        }
       }
     } catch (err) {
-      console.warn("Failed to fetch suggestions", err);
+      console.warn("Failed to fetch suggestions from API, using store catalog matches", err);
+      const fallback = getClientSideSuggestions(product, allProducts);
+      setModalSuggestions(fallback);
+      if (showFloatingBanner && fallback.length > 0) {
+        setActiveSuggestion({ sourceProduct: product, items: fallback });
+      }
     } finally {
       setLoadingSuggestions(false);
     }
-  }, [shopName]);
+  }, [shopName, allProducts]);
 
   const availableFloors = useMemo(() => {
     const set = new Set<number>([1]);
@@ -1049,8 +1223,17 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
       });
     }
     setSelectedProduct(product);
+    setFoundProduct(product);
     setClickedProductId(product._id);
+    setShowArrow(true);
     fetchSuggestionsForProduct(product, false);
+
+    const targetRackId = product.rackId?._id || product.rackId;
+    const targetRack = racks.find(r => isRackMatch(targetRackId, r._id));
+    if (targetRack && orbitControlsRef.current) {
+      orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
+      orbitControlsRef.current.update();
+    }
   };
 
   const handleSearch = async () => {
@@ -1074,6 +1257,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
 
     if (localMatch) {
       setFoundProduct(localMatch);
+      setSelectedProduct(localMatch);
+      setClickedProductId(localMatch._id);
       setNotFound(false);
       setShowArrow(true);
       setFilteredProducts([]);
@@ -1088,7 +1273,13 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         });
       }
       fetchSuggestionsForProduct(localMatch, true);
-      setTimeout(() => setShowArrow(false), 20000);
+
+      const targetRackId = localMatch.rackId?._id || localMatch.rackId;
+      const targetRack = racks.find(r => isRackMatch(targetRackId, r._id));
+      if (targetRack && orbitControlsRef.current) {
+        orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
+        orbitControlsRef.current.update();
+      }
       return;
     }
 
@@ -1099,6 +1290,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
       if (Array.isArray(data) && data.length > 0) {
         const prod = data[0];
         setFoundProduct(prod);
+        setSelectedProduct(prod);
+        setClickedProductId(prod._id);
         setNotFound(false);
         setShowArrow(true);
         setFilteredProducts([]);
@@ -1113,7 +1306,13 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
           });
         }
         fetchSuggestionsForProduct(prod, true);
-        setTimeout(() => setShowArrow(false), 20000);
+
+        const targetRackId = prod.rackId?._id || prod.rackId;
+        const targetRack = racks.find(r => isRackMatch(targetRackId, r._id));
+        if (targetRack && orbitControlsRef.current) {
+          orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
+          orbitControlsRef.current.update();
+        }
       } else {
         setFoundProduct(null);
         setNotFound(true);
@@ -1142,11 +1341,20 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         const { data } = await API.get(
           `/public/suggestions?productName=${encodeURIComponent(firstMatch?.productName || q)}${idParam}${shopParam}&limit=4`
         );
-        if (Array.isArray(data)) {
+        if (Array.isArray(data) && data.length > 0) {
           setSearchSuggestions(data);
+        } else if (firstMatch) {
+          setSearchSuggestions(getClientSideSuggestions(firstMatch, allProducts));
+        } else {
+          setSearchSuggestions([]);
         }
       } catch {
-        setSearchSuggestions([]);
+        const firstMatch = allProducts.find(p => p.productName.toLowerCase().includes(q.toLowerCase()));
+        if (firstMatch) {
+          setSearchSuggestions(getClientSideSuggestions(firstMatch, allProducts));
+        } else {
+          setSearchSuggestions([]);
+        }
       }
     }, 250);
     return () => clearTimeout(timer);
@@ -1311,15 +1519,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                           setSearchQuery(product.productName);
                           setFilteredProducts([]);
                           setShowAllProducts(false);
-                          const prodFloor = Number(product.floor || product.rackId?.floor) || 1;
-                          if (prodFloor !== selectedFloor) {
-                            setSelectedFloor(prodFloor);
-                            toast({
-                              title: `🏢 Switched to Floor ${prodFloor}`,
-                              description: `${product.productName} is on Floor ${prodFloor} (${product.rackId?.rackName || 'Rack'})`
-                            });
-                          }
-                          setTimeout(() => handleSearch(), 50);
+                          handleProductClick(product);
                         }}
                         className="w-full flex items-center justify-between px-4 py-3 hover:bg-orange-50/60 transition-colors text-left cursor-pointer"
                         style={{ borderBottom: idx < filteredProducts.length - 1 ? '1px solid #f8fafc' : 'none' }}
@@ -1383,7 +1583,14 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                             <div
                               key={`search-sug-${sug._id}`}
                               onMouseDown={(e) => e.preventDefault()}
-                              className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-orange-100 shadow-sm"
+                              onClick={() => {
+                                handleProductClick(sug);
+                                setSearchQuery(sug.productName);
+                                setFilteredProducts([]);
+                                setShowAllProducts(false);
+                              }}
+                              className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-orange-100 shadow-sm cursor-pointer hover:bg-orange-50/80 transition-all active:scale-[0.98]"
+                              title="Click to view product in store"
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 {sug.imageUrl || sug.image ? (
@@ -1767,10 +1974,21 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                 key={rack._id}
                 rack={rack}
                 products={rackProducts[rack._id] || []}
-                isHighlighted={(showArrow && foundProduct && foundProduct.rackId?._id === rack._id) || clickedLegendRackId === rack._id}
-                highlightedProductId={foundProduct?._id}
+                isHighlighted={
+                  Boolean(
+                    (showArrow && foundProduct && isRackMatch(foundProduct.rackId, rack._id)) ||
+                    (selectedProduct && isRackMatch(selectedProduct.rackId, rack._id)) ||
+                    (clickedProductId && (rackProducts[rack._id] || []).some((p: Product) => p._id === clickedProductId)) ||
+                    clickedLegendRackId === rack._id
+                  )
+                }
+                highlightedProductId={foundProduct?._id || selectedProduct?._id}
+                targetProductName={
+                  (foundProduct && isRackMatch(foundProduct.rackId, rack._id) ? foundProduct.productName : null) ||
+                  (selectedProduct && isRackMatch(selectedProduct.rackId, rack._id) ? selectedProduct.productName : null)
+                }
                 setSelectedProduct={handleProductClick}
-                searchActive={showArrow}
+                searchActive={showArrow || Boolean(selectedProduct)}
                 clickedProductId={clickedProductId}
                 routeProductIds={new Set(shoppingList.map(p => p._id))}
                 routeActive={shoppingList.length > 0}
@@ -2039,7 +2257,9 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                         return (
                           <div
                             key={sug._id}
-                            className="flex items-center justify-between p-2.5 rounded-2xl bg-orange-50/50 border border-orange-100/70 hover:bg-orange-50 transition-all"
+                            onClick={() => handleProductClick(sug)}
+                            className="flex items-center justify-between p-2.5 rounded-2xl bg-orange-50/50 border border-orange-100/70 hover:bg-orange-100/80 transition-all cursor-pointer group active:scale-[0.98]"
+                            title="Click to view this product in store"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               {sug.imageUrl ? (
@@ -2050,7 +2270,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                                 </div>
                               )}
                               <div className="min-w-0">
-                                <p className="text-xs font-black text-slate-900 truncate">{sug.productName}</p>
+                                <p className="text-xs font-black text-slate-900 truncate group-hover:text-orange-600 transition-colors">{sug.productName}</p>
                                 <p className="text-[9px] font-bold text-orange-600 truncate">
                                   ₹{sug.price} • Floor {sug.floor || sug.rackId?.floor || 1} • {sug.rackId?.rackName || 'Rack'}
                                 </p>
@@ -2059,7 +2279,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                             <div className="flex items-center gap-1.5 shrink-0 ml-2">
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   toggleShoppingListItem(sug);
                                   toast({
                                     title: inRoute ? 'Removed from Route' : '✓ Added to Shortest Path Route',
@@ -2077,7 +2298,10 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleAddToCart(sug)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleAddToCart(sug);
+                                }}
                                 className="h-7 w-7 rounded-lg bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center active:scale-95 shadow-sm"
                                 title="Add to Cart"
                               >
@@ -2133,7 +2357,12 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                 return (
                   <div
                     key={sug._id}
-                    className="flex items-center justify-between p-2.5 bg-orange-50/50 hover:bg-orange-50/90 rounded-2xl border border-orange-100 transition-all"
+                    onClick={() => {
+                      handleProductClick(sug);
+                      setActiveSuggestion(null);
+                    }}
+                    className="flex items-center justify-between p-2.5 bg-orange-50/50 hover:bg-orange-100/90 rounded-2xl border border-orange-100 transition-all cursor-pointer group active:scale-[0.98]"
+                    title="Click to view product in store"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       {sug.imageUrl ? (
@@ -2144,7 +2373,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                         </div>
                       )}
                       <div className="min-w-0">
-                        <p className="text-xs font-black text-slate-900 truncate">{sug.productName}</p>
+                        <p className="text-xs font-black text-slate-900 truncate group-hover:text-orange-600 transition-colors">{sug.productName}</p>
                         <p className="text-[10px] font-bold text-orange-600 mt-0.5">
                           ₹{sug.price} • Floor {sug.floor || sug.rackId?.floor || 1}
                         </p>
@@ -2153,7 +2382,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                     <div className="flex items-center gap-1.5 shrink-0 ml-2">
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           toggleShoppingListItem(sug);
                           toast({
                             title: inRoute ? 'Removed from Route' : '✓ Added to Shortest Path Route',
@@ -2171,7 +2401,10 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleAddToCart(sug)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddToCart(sug);
+                        }}
                         className="h-7 w-7 rounded-lg bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center active:scale-95 shadow-sm"
                         title="Add to Cart"
                       >
@@ -2251,6 +2484,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                       onClick={() => {
                         setActiveRouteStepIndex(idx);
                         setFoundProduct(step.product);
+                        setSelectedProduct(step.product);
+                        setClickedProductId(step.product._id);
                         setShowArrow(true);
                         const stepFloor = Number(step.product.floor || step.product.rackId?.floor) || 1;
                         if (stepFloor !== selectedFloor) {
@@ -2259,6 +2494,12 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                             title: `🏢 Switched to Floor ${stepFloor}`,
                             description: `${step.product.productName} is on Floor ${stepFloor}`
                           });
+                        }
+                        const targetRackId = step.product.rackId?._id || step.product.rackId;
+                        const targetRack = racks.find(r => isRackMatch(targetRackId, r._id));
+                        if (targetRack && orbitControlsRef.current) {
+                          orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
+                          orbitControlsRef.current.update();
                         }
                       }}
                     >

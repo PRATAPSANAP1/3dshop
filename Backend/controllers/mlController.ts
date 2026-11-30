@@ -38,7 +38,21 @@ export const COMPLEMENTARY_KEYWORDS: Record<string, string[]> = {
   apple: ['banana', 'orange', 'fruit', 'milk', 'yogurt', 'honey'],
   fruit: ['yogurt', 'milk', 'honey', 'oats', 'juice'],
   chocolate: ['biscuit', 'cookie', 'milk', 'ice cream', 'cake'],
-  sauce: ['bread', 'noodle', 'chips', 'pasta', 'cheese']
+  sauce: ['bread', 'noodle', 'chips', 'pasta', 'cheese'],
+  // Clothing & Apparel Complementary Associations
+  kurta: ['dupatta', 'leggings', 'palazzo', 'salwar', 'jhumka', 'earrings', 'sandals'],
+  kurtis: ['leggings', 'jeans', 'dupatta', 'palazzo'],
+  shirt: ['trousers', 'jeans', 'chinos', 'jacket', 'belt', 'shoes'],
+  't-shirt': ['jeans', 'shorts', 'jacket', 'sneakers', 'hoodie'],
+  tshirt: ['jeans', 'shorts', 'jacket', 'sneakers', 'hoodie'],
+  jeans: ['t-shirt', 'shirt', 'jacket', 'belt', 'sneakers', 'top'],
+  trousers: ['shirt', 'belt', 'formal shoes', 'blazer'],
+  jacket: ['t-shirt', 'jeans', 'hoodie', 'boots'],
+  hoodie: ['joggers', 'jeans', 't-shirt', 'sneakers'],
+  sweatshirt: ['joggers', 'jeans', 'sneakers'],
+  activewear: ['track pant', 't-shirt', 'shorts', 'shoes'],
+  saree: ['blouse', 'petticoat', 'bangles', 'necklace'],
+  dress: ['heels', 'jacket', 'handbag', 'earrings']
 };
 
 export const getComplementaryKeywordsForName = (productName: string): string[] => {
@@ -450,61 +464,135 @@ export const getSmartProductSuggestions = async (req: Request, res: Response) =>
       candidateMap.set(p._id.toString(), p);
     });
 
-    // Additional popular products in store if needed
+    // Additional popular products in store if needed (strictly prioritize same department & category)
     if (candidateMap.size < numLimit) {
-      const additional = await Product.find(baseFilter)
-        .populate('rackId')
-        .sort({ rating: -1, quantity: -1 })
-        .limit(numLimit * 2)
-        .lean();
-      additional.forEach(p => {
-        if (!candidateMap.has(p._id.toString())) {
-          candidateMap.set(p._id.toString(), p);
+      const isClothingSource = Array.from(sourceCategories).some(c => /cloth|wear|fashion|apparel/i.test(c));
+      const sourceFloor = sourceProducts[0]?.floor || (sourceProducts[0]?.rackId?.floor);
+
+      // 1. Same category items first
+      if (sourceCategories.size > 0) {
+        const catArray = Array.from(sourceCategories);
+        const catRegexList = catArray.map(c => new RegExp(`^${c}$`, 'i'));
+        const sameCatItems = await Product.find({
+          ...baseFilter,
+          category: { $in: catRegexList }
+        })
+          .populate('rackId')
+          .sort({ rating: -1, quantity: -1 })
+          .limit(numLimit * 2)
+          .lean();
+
+        sameCatItems.forEach(p => {
+          if (!candidateMap.has(p._id.toString())) {
+            candidateMap.set(p._id.toString(), p);
+          }
+        });
+      }
+
+      // 2. Same department / floor items if still needed
+      if (candidateMap.size < numLimit) {
+        const deptFilter: any = { ...baseFilter };
+        if (isClothingSource) {
+          deptFilter.category = { $regex: /cloth|wear|fashion|apparel/i };
+        } else {
+          deptFilter.category = { $not: /cloth|wear|fashion|apparel/i };
         }
-      });
+        if (sourceFloor) {
+          deptFilter.floor = Number(sourceFloor);
+        }
+
+        const deptItems = await Product.find(deptFilter)
+          .populate('rackId')
+          .sort({ rating: -1, quantity: -1 })
+          .limit(numLimit * 2)
+          .lean();
+
+        deptItems.forEach(p => {
+          if (!candidateMap.has(p._id.toString())) {
+            candidateMap.set(p._id.toString(), p);
+          }
+        });
+      }
+
+      // 3. General fallback if still under limit
+      if (candidateMap.size < numLimit) {
+        const fallbackFilter: any = { ...baseFilter };
+        if (!isClothingSource) {
+          fallbackFilter.category = { $not: /cloth|wear|fashion|apparel/i };
+        }
+        const additional = await Product.find(fallbackFilter)
+          .populate('rackId')
+          .sort({ rating: -1, quantity: -1 })
+          .limit(numLimit * 2)
+          .lean();
+        additional.forEach(p => {
+          if (!candidateMap.has(p._id.toString())) {
+            candidateMap.set(p._id.toString(), p);
+          }
+        });
+      }
     }
 
-    const scoredList = Array.from(candidateMap.values()).map(product => {
-      let score = 0;
-      let reason = 'Frequently paired together';
-      const pNameLower = (product.productName || '').toLowerCase();
+    const isClothingSource = Array.from(sourceCategories).some(c => /cloth|wear|fashion|apparel/i.test(c));
+    const sourceFloor = sourceProducts[0]?.floor || (sourceProducts[0]?.rackId?.floor);
 
-      let matchesKw = false;
-      for (const kw of targetKeywords) {
-        if (pNameLower.includes(kw)) {
-          matchesKw = true;
-          score += 60;
-          if (sourceProducts.length > 0 && sourceProducts[0].productName) {
-            reason = `Goes great with ${sourceProducts[0].productName.split(' ')[0]}`;
-          } else {
-            reason = `Frequently paired with your items`;
+    const scoredList = Array.from(candidateMap.values())
+      .filter(product => {
+        // Enforce department barrier: never recommend clothes for food/grocery and vice versa
+        const isClothingTarget = /cloth|wear|fashion|apparel/i.test(product.category || '');
+        if (isClothingSource && !isClothingTarget) return false;
+        if (!isClothingSource && isClothingTarget) return false;
+        return true;
+      })
+      .map(product => {
+        let score = 0;
+        let reason = 'Frequently paired together';
+        const pNameLower = (product.productName || '').toLowerCase();
+
+        let matchesKw = false;
+        for (const kw of targetKeywords) {
+          if (pNameLower.includes(kw)) {
+            matchesKw = true;
+            score += 60;
+            if (sourceProducts.length > 0 && sourceProducts[0].productName) {
+              reason = `Goes great with ${sourceProducts[0].productName.split(' ')[0]}`;
+            } else {
+              reason = `Frequently paired with your items`;
+            }
+            break;
           }
-          break;
         }
-      }
 
-      const coCount = coOccurrenceCount[product._id.toString()] || 0;
-      if (coCount > 0) {
-        score += coCount * 25;
-        reason = `Often bought together (${coCount} orders)`;
-      }
+        const coCount = coOccurrenceCount[product._id.toString()] || 0;
+        if (coCount > 0) {
+          score += coCount * 25;
+          reason = `Often bought together (${coCount} orders)`;
+        }
 
-      const pCatLower = (product.category || '').toLowerCase();
-      if (sourceCategories.has('dairy') && (pCatLower.includes('bakery') || pCatLower.includes('snack'))) {
-        score += 20;
-      } else if (sourceCategories.has('bakery') && (pCatLower.includes('dairy') || pCatLower.includes('spread'))) {
-        score += 20;
-      }
+        const pCatLower = (product.category || '').toLowerCase();
+        if (sourceCategories.has('dairy') && (pCatLower.includes('bakery') || pCatLower.includes('snack') || pCatLower.includes('breakfast'))) {
+          score += 25;
+        } else if (sourceCategories.has('bakery') && (pCatLower.includes('dairy') || pCatLower.includes('spread') || pCatLower.includes('jam'))) {
+          score += 25;
+        } else if (sourceCategories.has(pCatLower)) {
+          score += 20;
+        }
 
-      if (product.quantity > 0) score += 10;
-      score += (product.rating || 0) * 2;
+        // Boost same floor items
+        const targetFloor = product.floor || product.rackId?.floor;
+        if (sourceFloor && targetFloor && Number(sourceFloor) === Number(targetFloor)) {
+          score += 15;
+        }
 
-      return {
-        ...product,
-        suggestionScore: score,
-        suggestionReason: reason
-      };
-    });
+        if (product.quantity > 0) score += 10;
+        score += (product.rating || 0) * 2;
+
+        return {
+          ...product,
+          suggestionScore: score,
+          suggestionReason: reason
+        };
+      });
 
     scoredList.sort((a, b) => b.suggestionScore - a.suggestionScore);
     const results = scoredList.slice(0, numLimit);
