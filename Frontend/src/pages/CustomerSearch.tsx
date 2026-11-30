@@ -4,7 +4,7 @@ import { OrbitControls, Box, Text, Plane, Environment, ContactShadows, Line } fr
 import * as THREE from 'three';
 import API from '@/lib/api';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, MapPin, Package, AlertCircle, X, ShoppingCart, Heart, Store, ChevronRight, QrCode, Route, Footprints, CheckCircle2, ListOrdered, Plus, Trash2, Sparkles, Check, Layers, Eye, Compass, Maximize2, Minimize2 } from 'lucide-react';
+import { Search, MapPin, Package, AlertCircle, X, ShoppingCart, Heart, Store, ChevronRight, QrCode, Route, Footprints, CheckCircle2, ListOrdered, Plus, Trash2, Sparkles, Check, Layers, Eye, Compass, Maximize2, Minimize2, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -147,24 +147,39 @@ const SupermarketRack = ({ rack, products, isHighlighted, highlightedProductId, 
   );
 };
 
+interface WalkControlsState {
+  forward: boolean;
+  backward: boolean;
+  left: boolean;
+  right: boolean;
+  turnLeft: boolean;
+  turnRight: boolean;
+}
+
 const CameraPresetRig = ({
   mode,
   controlsRef,
   isMobile,
+  walkKeysRef,
+  shopBounds,
 }: {
   mode: 'showroom' | 'walk' | 'map';
   controlsRef: React.RefObject<any>;
   isMobile: boolean;
+  walkKeysRef: React.MutableRefObject<WalkControlsState>;
+  shopBounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }) => {
   const { camera } = useThree();
-  const isAnimating = useRef(false);
+  const isTransitioning = useRef(false);
   const targetPos = useRef(new THREE.Vector3(0, 13, 19));
   const targetLook = useRef(new THREE.Vector3(0, 0.8, 0));
+  const walkHeading = useRef(0); // in radians
 
   useEffect(() => {
     if (mode === 'walk') {
-      targetPos.current.set(0, 2.3, 9.5);
-      targetLook.current.set(0, 1.8, -6);
+      targetPos.current.set(0, 1.65, shopBounds.maxZ - 2);
+      targetLook.current.set(0, 1.65, -shopBounds.maxZ + 4);
+      walkHeading.current = Math.PI; // facing forward into store (-Z)
     } else if (mode === 'map') {
       targetPos.current.set(0, isMobile ? 30 : 25, 2.5);
       targetLook.current.set(0, 0, 0);
@@ -172,19 +187,68 @@ const CameraPresetRig = ({
       targetPos.current.set(0, isMobile ? 22 : 12, isMobile ? 22 : 18);
       targetLook.current.set(0, 0.8, 0);
     }
-    isAnimating.current = true;
-  }, [mode, isMobile]);
+    isTransitioning.current = true;
+  }, [mode, isMobile, shopBounds.maxZ]);
 
   useFrame((_, delta) => {
-    if (!isAnimating.current) return;
-    const step = Math.min(1, delta * 5);
-    camera.position.lerp(targetPos.current, step);
-    if (controlsRef.current) {
-      controlsRef.current.target.lerp(targetLook.current, step);
-      controlsRef.current.update();
+    if (isTransitioning.current) {
+      const step = Math.min(1, delta * 4.5);
+      camera.position.lerp(targetPos.current, step);
+      if (controlsRef.current) {
+        controlsRef.current.target.lerp(targetLook.current, step);
+        controlsRef.current.update();
+      }
+      if (camera.position.distanceTo(targetPos.current) < 0.1) {
+        isTransitioning.current = false;
+      }
+      return;
     }
-    if (camera.position.distanceTo(targetPos.current) < 0.08) {
-      isAnimating.current = false;
+
+    if (mode === 'walk') {
+      const keys = walkKeysRef.current;
+      const walkSpeed = 5.2 * delta;
+      const turnSpeed = 2.4 * delta;
+
+      // Turning
+      if (keys.turnLeft) {
+        walkHeading.current += turnSpeed;
+      }
+      if (keys.turnRight) {
+        walkHeading.current -= turnSpeed;
+      }
+
+      // Compute forward vector from current view or heading
+      const forwardDir = new THREE.Vector3(-Math.sin(walkHeading.current), 0, -Math.cos(walkHeading.current));
+      const rightDir = new THREE.Vector3(forwardDir.z, 0, -forwardDir.x);
+
+      const moveVec = new THREE.Vector3(0, 0, 0);
+      if (keys.forward) moveVec.add(forwardDir);
+      if (keys.backward) moveVec.sub(forwardDir);
+      if (keys.right) moveVec.add(rightDir);
+      if (keys.left) moveVec.sub(rightDir);
+
+      if (moveVec.lengthSq() > 0) {
+        moveVec.normalize().multiplyScalar(walkSpeed);
+        camera.position.add(moveVec);
+
+        // Clamp camera position within store walls
+        camera.position.x = Math.max(shopBounds.minX + 0.8, Math.min(shopBounds.maxX - 0.8, camera.position.x));
+        camera.position.z = Math.max(shopBounds.minZ + 0.8, Math.min(shopBounds.maxZ - 0.8, camera.position.z));
+      }
+
+      // Always maintain realistic eye-level height in walk mode
+      camera.position.y = 1.65;
+
+      // Point OrbitControls target 3 meters in front of the camera
+      if (controlsRef.current) {
+        const lookAhead = new THREE.Vector3(
+          camera.position.x - Math.sin(walkHeading.current) * 3,
+          1.65,
+          camera.position.z - Math.cos(walkHeading.current) * 3
+        );
+        controlsRef.current.target.copy(lookAhead);
+        controlsRef.current.update();
+      }
     }
   });
 
@@ -231,6 +295,59 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
   const orbitControlsRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const walkKeysRef = useRef<WalkControlsState>({
+    forward: false,
+    backward: false,
+    left: false,
+    right: false,
+    turnLeft: false,
+    turnRight: false,
+  });
+
+  // Global Keyboard listener for real First-Person Walking (WASD + Arrow Keys)
+  useEffect(() => {
+    if (cameraMode !== 'walk') return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't intercept when user is typing in search input
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'w' || key === 'arrowup') walkKeysRef.current.forward = true;
+      if (key === 's' || key === 'arrowdown') walkKeysRef.current.backward = true;
+      if (key === 'a') walkKeysRef.current.left = true;
+      if (key === 'd') walkKeysRef.current.right = true;
+      if (key === 'arrowleft' || key === 'q') walkKeysRef.current.turnLeft = true;
+      if (key === 'arrowright' || key === 'e') walkKeysRef.current.turnRight = true;
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (key === 'w' || key === 'arrowup') walkKeysRef.current.forward = false;
+      if (key === 's' || key === 'arrowdown') walkKeysRef.current.backward = false;
+      if (key === 'a') walkKeysRef.current.left = false;
+      if (key === 'd') walkKeysRef.current.right = false;
+      if (key === 'arrowleft' || key === 'q') walkKeysRef.current.turnLeft = false;
+      if (key === 'arrowright' || key === 'e') walkKeysRef.current.turnRight = false;
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      walkKeysRef.current = {
+        forward: false,
+        backward: false,
+        left: false,
+        right: false,
+        turnLeft: false,
+        turnRight: false,
+      };
+    };
+  }, [cameraMode]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -1084,6 +1201,105 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
           )}
         </div>
 
+        {/* Real First-Person Walk Controls HUD (Visible in "Walk Inside" mode) */}
+        {cameraMode === 'walk' && (
+          <div className="absolute bottom-6 left-6 z-30 flex flex-col gap-2 pointer-events-auto">
+            {/* Control hint badge */}
+            <div className="bg-slate-900/90 backdrop-blur-md text-white px-3 py-2 rounded-2xl shadow-xl border border-slate-800 text-[11px] font-bold flex items-center gap-2">
+              <Footprints size={15} className="text-orange-400 animate-pulse" />
+              <span>Use <strong className="text-orange-400">WASD / Arrow Keys</strong> to walk around aisles</span>
+            </div>
+
+            {/* Touch/Mouse On-Screen Walking Pad */}
+            <div className="bg-white/90 backdrop-blur-md p-2.5 rounded-3xl shadow-xl border border-slate-200/80 flex flex-col items-center gap-1.5 w-fit">
+              {/* Forward */}
+              <button
+                type="button"
+                onMouseDown={() => { walkKeysRef.current.forward = true; }}
+                onMouseUp={() => { walkKeysRef.current.forward = false; }}
+                onMouseLeave={() => { walkKeysRef.current.forward = false; }}
+                onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.forward = true; }}
+                onTouchEnd={() => { walkKeysRef.current.forward = false; }}
+                className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center hover:bg-orange-500 active:scale-95 transition-all shadow-md"
+                title="Walk Forward (W / Up Arrow)"
+              >
+                <ArrowUp size={18} />
+              </button>
+
+              {/* Left / Backward / Right row */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onMouseDown={() => { walkKeysRef.current.left = true; }}
+                  onMouseUp={() => { walkKeysRef.current.left = false; }}
+                  onMouseLeave={() => { walkKeysRef.current.left = false; }}
+                  onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.left = true; }}
+                  onTouchEnd={() => { walkKeysRef.current.left = false; }}
+                  className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center hover:bg-orange-500 hover:text-white active:scale-95 transition-all"
+                  title="Step Left (A)"
+                >
+                  <ArrowLeft size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  onMouseDown={() => { walkKeysRef.current.backward = true; }}
+                  onMouseUp={() => { walkKeysRef.current.backward = false; }}
+                  onMouseLeave={() => { walkKeysRef.current.backward = false; }}
+                  onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.backward = true; }}
+                  onTouchEnd={() => { walkKeysRef.current.backward = false; }}
+                  className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center hover:bg-orange-500 active:scale-95 transition-all shadow-md"
+                  title="Walk Backward (S / Down Arrow)"
+                >
+                  <ArrowDown size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  onMouseDown={() => { walkKeysRef.current.right = true; }}
+                  onMouseUp={() => { walkKeysRef.current.right = false; }}
+                  onMouseLeave={() => { walkKeysRef.current.right = false; }}
+                  onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.right = true; }}
+                  onTouchEnd={() => { walkKeysRef.current.right = false; }}
+                  className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center hover:bg-orange-500 hover:text-white active:scale-95 transition-all"
+                  title="Step Right (D)"
+                >
+                  <ArrowRight size={18} />
+                </button>
+              </div>
+
+              {/* Turn Left / Turn Right row */}
+              <div className="flex items-center gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onMouseDown={() => { walkKeysRef.current.turnLeft = true; }}
+                  onMouseUp={() => { walkKeysRef.current.turnLeft = false; }}
+                  onMouseLeave={() => { walkKeysRef.current.turnLeft = false; }}
+                  onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.turnLeft = true; }}
+                  onTouchEnd={() => { walkKeysRef.current.turnLeft = false; }}
+                  className="px-2.5 py-1 rounded-xl bg-orange-50 text-orange-600 font-black text-[9px] uppercase tracking-wider flex items-center gap-1 hover:bg-orange-100 active:scale-95"
+                  title="Turn View Left (Q / Left Arrow)"
+                >
+                  <RotateCcw size={11} /> Turn L
+                </button>
+
+                <button
+                  type="button"
+                  onMouseDown={() => { walkKeysRef.current.turnRight = true; }}
+                  onMouseUp={() => { walkKeysRef.current.turnRight = false; }}
+                  onMouseLeave={() => { walkKeysRef.current.turnRight = false; }}
+                  onTouchStart={(e) => { e.preventDefault(); walkKeysRef.current.turnRight = true; }}
+                  onTouchEnd={() => { walkKeysRef.current.turnRight = false; }}
+                  className="px-2.5 py-1 rounded-xl bg-orange-50 text-orange-600 font-black text-[9px] uppercase tracking-wider flex items-center gap-1 hover:bg-orange-100 active:scale-95"
+                  title="Turn View Right (E / Right Arrow)"
+                >
+                  Turn R <RotateCcw size={11} className="scale-x-[-1]" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
           <Canvas
             shadows={!isMobile}
             frameloop="always"
@@ -1200,18 +1416,30 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               stopLabels={routeStopLabels}
             />
 
-            <CameraPresetRig mode={cameraMode} controlsRef={orbitControlsRef} isMobile={isMobile} />
+            <CameraPresetRig
+              mode={cameraMode}
+              controlsRef={orbitControlsRef}
+              isMobile={isMobile}
+              walkKeysRef={walkKeysRef}
+              shopBounds={{
+                minX: -(shopConfig?.width || 30) / 2,
+                maxX: (shopConfig?.width || 30) / 2,
+                minZ: -(shopConfig?.depth || 20) / 2,
+                maxZ: (shopConfig?.depth || 20) / 2,
+              }}
+            />
             <OrbitControls
               ref={orbitControlsRef}
-              maxPolarAngle={Math.PI / 2.05}
-              minDistance={1.2}
-              maxDistance={50}
+              maxPolarAngle={cameraMode === 'walk' ? Math.PI / 1.95 : Math.PI / 2.05}
+              minPolarAngle={cameraMode === 'walk' ? Math.PI / 2.8 : 0}
+              minDistance={cameraMode === 'walk' ? 0.2 : 1.2}
+              maxDistance={cameraMode === 'walk' ? 6 : 50}
               target={[0, 0.8, 0]}
               enableDamping
               dampingFactor={0.05}
-              enablePan={true}
+              enablePan={cameraMode !== 'walk'}
               screenSpacePanning={true}
-              zoomToCursor={true}
+              zoomToCursor={cameraMode !== 'walk'}
               panSpeed={1.2}
             />
             <Environment preset="apartment" />
