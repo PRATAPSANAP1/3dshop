@@ -1204,11 +1204,15 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
             <OrbitControls
               ref={orbitControlsRef}
               maxPolarAngle={Math.PI / 2.05}
-              minDistance={2.5}
-              maxDistance={40}
+              minDistance={1.2}
+              maxDistance={50}
               target={[0, 0.8, 0]}
               enableDamping
               dampingFactor={0.05}
+              enablePan={true}
+              screenSpacePanning={true}
+              zoomToCursor={true}
+              panSpeed={1.2}
             />
             <Environment preset="apartment" />
           </Canvas>
