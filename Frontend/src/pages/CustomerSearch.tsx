@@ -2360,7 +2360,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                         description: `${selectedProduct.productName}`
                       });
                     }}
-                    className="w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 text-white font-black uppercase tracking-widest text-[10px] sm:text-[11px] flex items-center justify-center gap-2 hover:from-orange-600 hover:to-amber-700 transition-all active:scale-[0.98] shadow-md shadow-orange-500/20"
+                    className="w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-black uppercase tracking-widest text-[10px] sm:text-[11px] flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-sm"
                   >
                     <Route size={15} />
                     {shoppingList.some(p => p._id === selectedProduct._id) ? '✓ Added to Route' : '+ Add to Shortest Path Route'}
