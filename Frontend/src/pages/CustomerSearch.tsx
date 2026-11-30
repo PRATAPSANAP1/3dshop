@@ -42,6 +42,7 @@ interface Rack {
   positionZ: number;
   width?: number;
   height?: number;
+  depth?: number;
   rotation?: number;
   shelves?: number;
   columns?: number;
