@@ -1083,15 +1083,61 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
     getRackFrontAccessPoint,
   ]);
 
+  const getResolvedRack = useCallback(
+    (product: Product | null | undefined): Rack | undefined => {
+      if (!product) return undefined;
+      if (product.rackId && typeof product.rackId === 'object' && (product.rackId as any).rackName) {
+        return product.rackId as Rack;
+      }
+      const rackIdStr = typeof product.rackId === 'string' ? product.rackId : (product.rackId as any)?._id;
+      return racks.find(r => isRackMatch(rackIdStr, r._id));
+    },
+    [racks]
+  );
+
   const routeStopLabels = useMemo(() => {
     if (optimizedRoute.length === 0) return [];
-    const floorSteps = optimizedRoute.filter(step => (Number(step.product.floor || step.product.rackId?.floor) || 1) === selectedFloor);
+    const floorSteps = optimizedRoute.filter(
+      step => (Number(step.product.floor || step.product.rackId?.floor) || 1) === selectedFloor
+    );
+    if (floorSteps.length === 0) return [];
+
+    const entryDoor =
+      currentFloorDoors.find(d => d.doorType === 'entry') ||
+      doors.find(d => d.doorType === 'entry') || {
+        positionX: 0,
+        positionZ: (shopConfig.depth || 20) / 2,
+      };
+    const exitDoor =
+      currentFloorDoors.find(d => d.doorType === 'exit') ||
+      doors.find(d => d.doorType === 'exit') || {
+        positionX: 0,
+        positionZ: -(shopConfig.depth || 20) / 2,
+      };
+
     return [
-      { label: 'START' },
-      ...floorSteps.map(s => ({ label: s.product.productName.slice(0, 14) })),
-      { label: 'EXIT / PAY' }
+      {
+        label: 'START',
+        kind: 'entry' as const,
+        position: [entryDoor.positionX, 0.12, entryDoor.positionZ] as [number, number, number],
+      },
+      ...floorSteps.map((s, idx) => {
+        const stepRack = getResolvedRack(s.product);
+        const accessPoint = getRackFrontAccessPoint(stepRack);
+        const letter = String.fromCharCode(65 + idx);
+        return {
+          label: `Stop ${letter}`,
+          kind: 'stop' as const,
+          position: [accessPoint.x, 0.12, accessPoint.z] as [number, number, number],
+        };
+      }),
+      {
+        label: 'EXIT',
+        kind: 'exit' as const,
+        position: [exitDoor.positionX, 0.12, exitDoor.positionZ] as [number, number, number],
+      },
     ];
-  }, [optimizedRoute, selectedFloor]);
+  }, [optimizedRoute, selectedFloor, currentFloorDoors, doors, shopConfig.depth, getResolvedRack, getRackFrontAccessPoint]);
 
   const totalRouteDistance = useMemo(() => {
     if (routePoints.length < 2) return 0;
@@ -1745,7 +1791,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
               className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-5 sm:py-3 bg-emerald-500 text-white rounded-xl sm:rounded-2xl shadow-sm shadow-emerald-500/30 text-xs sm:text-sm font-bold max-w-[90vw]"
             >
-              <MapPin size={16} /> Found in <span className="font-black italic">{foundProduct.rackId?.rackName}</span> (Floor {foundProduct.floor || foundProduct.rackId?.floor || 1})
+              <MapPin size={16} /> Found in <span className="font-black italic">{getResolvedRack(foundProduct)?.rackName || 'Rack'}</span> (Fl {foundProduct.floor || getResolvedRack(foundProduct)?.floor || 1} • Shelf {foundProduct.shelfNumber || 1} • Col {foundProduct.columnNumber || 1})
             </motion.div>
           )}
         </AnimatePresence>
@@ -2136,7 +2182,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               </div>
               {optimizedRoute[activeRouteStepIndex] && (
                 <p className="text-[10px] font-bold text-slate-500 mt-1 truncate">
-                  Next: <span className="text-orange-600">{optimizedRoute[activeRouteStepIndex].product.productName}</span> ({optimizedRoute[activeRouteStepIndex].rackName})
+                  Next: <span className="font-black text-sky-600">Stop {String.fromCharCode(65 + activeRouteStepIndex)}</span> • <span className="text-orange-600">{optimizedRoute[activeRouteStepIndex].product.productName}</span> ({optimizedRoute[activeRouteStepIndex].rackName})
                 </p>
               )}
               {(() => {
@@ -2200,10 +2246,10 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               <div className="flex items-center justify-between px-4 sm:px-6 pt-2 pb-2.5 border-b border-slate-100 shrink-0 bg-white/95">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-black uppercase tracking-wider shrink-0">
-                    Floor {selectedProduct.floor || selectedProduct.rackId?.floor || 1}
+                    Floor {selectedProduct.floor || getResolvedRack(selectedProduct)?.floor || 1}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black uppercase tracking-wider truncate">
-                    {selectedProduct.rackId?.rackName || 'Store Rack'}
+                    {getResolvedRack(selectedProduct)?.rackName || 'Store Rack'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -2281,7 +2327,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                     <div className="min-w-0 flex-1">
                       <p className="text-[8px] sm:text-[9px] font-black text-orange-500 uppercase tracking-widest">Store Location</p>
                       <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">
-                        Floor {selectedProduct.floor || selectedProduct.rackId?.floor || 1} • {selectedProduct.rackId?.rackName || 'Rack'} • Shelf {selectedProduct.shelfNumber || 1}
+                        Floor {selectedProduct.floor || getResolvedRack(selectedProduct)?.floor || 1} • {getResolvedRack(selectedProduct)?.rackName || 'Rack'} • Shelf {selectedProduct.shelfNumber || 1} • Col {selectedProduct.columnNumber || 1}
                       </p>
                     </div>
                   </div>
@@ -2618,25 +2664,23 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                         </div>
                       )}
 
-                      <div className="flex-1 overflow-hidden">
+                      <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                            Stop {idx + 1}
-                          </span>
-                          <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-50 text-orange-600 border border-orange-100">
-                            Floor {step.product.floor || step.product.rackId?.floor || 1}
+                          <span className={`h-5 w-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
+                            isCompleted
+                              ? 'bg-emerald-500 text-white'
+                              : isCurrentTarget
+                              ? 'bg-orange-500 text-white'
+                              : 'bg-sky-600 text-white'
+                          }`}>
+                            {String.fromCharCode(65 + idx)}
                           </span>
                           <p className={`text-xs font-black truncate ${isCompleted ? 'line-through text-slate-400' : 'text-slate-900'}`}>
                             {step.product.productName}
                           </p>
                         </div>
-                        <p className="text-[10px] font-bold text-slate-400 mt-0.5 truncate flex items-center gap-1.5">
-                          <span>{step.rackName} • Shelf {step.product.shelfNumber || 1}</span>
-                          {stepDistances[idx] !== undefined && (
-                            <span className="text-[9px] font-black text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded border border-orange-100/60">
-                              {stepDistances[idx]}m away
-                            </span>
-                          )}
+                        <p className="text-[10px] font-bold text-slate-500 mt-0.5 truncate pl-6">
+                          Fl {step.product.floor || getResolvedRack(step.product)?.floor || 1} • {getResolvedRack(step.product)?.rackName || step.rackName} • Shelf {step.product.shelfNumber || 1} • Col {step.product.columnNumber || 1}
                         </p>
                       </div>
 

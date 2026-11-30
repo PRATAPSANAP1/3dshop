@@ -252,11 +252,13 @@ export const StoreDimensionsOverlay3D: React.FC<{
 
 interface RouteStopLabel {
   label?: string;
+  position?: [number, number, number];
+  kind?: 'entry' | 'stop' | 'exit';
 }
 
 /**
  * Google Maps-style 3D route with glowing path ribbon, animated directional
- * chevron arrows along every segment, segment distance badges, and waypoint pins.
+ * chevron arrows along every segment, and clean Stop A / B / C waypoint pins.
  */
 export const GoogleMapsRoute3D: React.FC<{
   points: [number, number, number][];
@@ -342,47 +344,33 @@ export const GoogleMapsRoute3D: React.FC<{
         )}
       </group>
 
-      {/* Google Maps-style distance dimension pills at segment midpoints */}
-      {segments.map((seg, sIdx) =>
-        seg.length >= 0.7 ? (
-          <group key={`seg-dist-${sIdx}`} position={[seg.mid[0], 0.52, seg.mid[2]]}>
-            <Box args={[1.35, 0.42, 0.08]}>
-              <meshBasicMaterial color="#0f172a" />
-            </Box>
-            <Box args={[1.41, 0.48, 0.04]} position={[0, 0, -0.01]}>
-              <meshBasicMaterial color="#38bdf8" />
-            </Box>
-            <Text
-              position={[0, 0, 0.05]}
-              fontSize={0.22}
-              color="#ffffff"
-              fontWeight="900"
-              anchorX="center"
-              anchorY="middle"
-            >
-              {`${seg.length.toFixed(1)} m`}
-            </Text>
-          </group>
-        ) : null
-      )}
-
-      {/* Waypoint Pins (Start, Stops, Exit) */}
-      {points.map((pt, i) => {
-        const isEntry = i === 0;
-        const isExit = i === points.length - 1;
-        const isActive = i === activeStepIndex + 1;
-        const pinColor = isEntry ? '#10b981' : isExit ? '#f43f5e' : isActive ? '#22c55e' : '#3b82f6';
-        const customLabel = stopLabels?.[i]?.label;
-        const stepLabel = isEntry
-          ? 'START'
-          : isExit
-          ? 'EXIT / PAY'
-          : customLabel
-          ? `${i}. ${customLabel}`
-          : `STOP ${i}`;
+      {/* Waypoint Pins (Start, Stop A / B / C..., Exit) — clean Google Maps style without per-meter clutter */}
+      {(stopLabels && stopLabels.length > 0 && stopLabels.some(s => s.position)
+        ? stopLabels.map((s, i) => ({
+            pt: s.position as [number, number, number],
+            label: s.label || `Stop ${String.fromCharCode(64 + i)}`,
+            kind: s.kind || (i === 0 ? 'entry' : i === stopLabels.length - 1 ? 'exit' : 'stop'),
+            idx: i,
+          }))
+        : [
+            { pt: points[0], label: 'START', kind: 'entry' as const, idx: 0 },
+            ...points.slice(1, -1).map((pt, k) => ({
+              pt,
+              label: `Stop ${String.fromCharCode(65 + k)}`,
+              kind: 'stop' as const,
+              idx: k + 1,
+            })),
+            { pt: points[points.length - 1], label: 'EXIT', kind: 'exit' as const, idx: points.length - 1 },
+          ]
+      ).map(({ pt, label, kind, idx }) => {
+        if (!pt) return null;
+        const isEntry = kind === 'entry';
+        const isExit = kind === 'exit';
+        const isActive = !isEntry && !isExit && idx === activeStepIndex + 1;
+        const pinColor = isEntry ? '#10b981' : isExit ? '#f43f5e' : isActive ? '#22c55e' : '#2563eb';
 
         return (
-          <group key={`route-pt-${i}`} position={[pt[0], 0.15, pt[2]]}>
+          <group key={`route-pt-${idx}`} position={[pt[0], 0.15, pt[2]]}>
             {/* Ground target ring */}
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
               <ringGeometry args={[0.28, 0.45, 24]} />
@@ -395,25 +383,25 @@ export const GoogleMapsRoute3D: React.FC<{
             </mesh>
             {/* Pin head */}
             <mesh position={[0, 0.95, 0]}>
-              <sphereGeometry args={[isEntry || isExit ? 0.28 : 0.22, 16, 16]} />
+              <sphereGeometry args={[isEntry || isExit ? 0.28 : 0.24, 16, 16]} />
               <meshStandardMaterial
                 color={pinColor}
                 emissive={pinColor}
                 emissiveIntensity={isActive ? 1.5 : 0.7}
               />
             </mesh>
-            {/* Pin floating label */}
+            {/* Pin floating label (START / Stop A / Stop B / EXIT) */}
             <Text
               position={[0, 1.35, 0]}
-              fontSize={0.26}
+              fontSize={0.28}
               color="#ffffff"
-              outlineWidth={0.03}
+              outlineWidth={0.035}
               outlineColor="#0f172a"
               fontWeight="900"
               anchorX="center"
               anchorY="bottom"
             >
-              {stepLabel}
+              {label}
             </Text>
           </group>
         );
