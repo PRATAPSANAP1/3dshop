@@ -1493,7 +1493,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               onFocus={() => { setShowAllProducts(true); setFilteredProducts(searchQuery.trim() ? filteredProducts : allProducts); }}
               onBlur={handleSearchBlur}
               onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
-              className="w-full h-12 pl-11 pr-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-bold placeholder:text-slate-400 placeholder:font-medium focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-500/10 transition-all shadow-inner"
+              className="w-full h-10 sm:h-12 pl-11 pr-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-bold placeholder:text-slate-400 placeholder:font-medium focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-500/10 transition-all shadow-inner"
             />
             <AnimatePresence>
               {showAllProducts && filteredProducts.length > 0 && (
@@ -1502,7 +1502,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-100 overflow-hidden z-[60] shadow-lg"
-                  style={{ maxHeight: '320px', overflowY: 'auto' }}
+                  style={{ maxHeight: isMobile ? '50vh' : '320px', overflowY: 'auto' }}
                 >
                   {searchQuery === '' && (
                     <div className="px-4 py-2.5 border-b border-slate-50 bg-slate-50">
@@ -1687,7 +1687,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
           {notFound && (
             <motion.div
               initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
-              className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 px-5 py-3 bg-rose-500 text-white rounded-2xl shadow-sm shadow-rose-500/30 text-sm font-bold"
+              className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-5 sm:py-3 bg-rose-500 text-white rounded-xl sm:rounded-2xl shadow-sm shadow-rose-500/30 text-xs sm:text-sm font-bold max-w-[90vw]"
             >
               <AlertCircle size={16} /> Product not found in store
             </motion.div>
@@ -1695,7 +1695,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
           {foundProduct && showArrow && (
             <motion.div
               initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
-              className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 px-5 py-3 bg-emerald-500 text-white rounded-2xl shadow-sm shadow-emerald-500/30 text-sm font-bold"
+              className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-5 sm:py-3 bg-emerald-500 text-white rounded-xl sm:rounded-2xl shadow-sm shadow-emerald-500/30 text-xs sm:text-sm font-bold max-w-[90vw]"
             >
               <MapPin size={16} /> Found in <span className="font-black italic">{foundProduct.rackId?.rackName}</span> (Floor {foundProduct.floor || foundProduct.rackId?.floor || 1})
             </motion.div>
@@ -2062,19 +2062,19 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
           </div>
         )}
         {/* Google Maps-style Live Dimensions & Route HUD */}
-        <div className="absolute bottom-6 left-4 z-20 flex flex-col gap-2 pointer-events-none">
+        <div className="absolute bottom-3 left-2 sm:bottom-6 sm:left-4 z-20 flex flex-col gap-2 pointer-events-none">
           {shoppingList.length > 0 && totalRouteDistance > 0 && (
             <motion.div
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
-              className="pointer-events-auto bg-white/95 backdrop-blur-xl border border-sky-200 rounded-2xl px-4 py-3 shadow-xl text-slate-900 max-w-xs"
+              className="pointer-events-auto bg-white/95 backdrop-blur-xl border border-sky-200 rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-xl text-slate-900 max-w-[85vw] sm:max-w-xs"
             >
-              <div className="flex items-center gap-2 text-sky-600 text-[10px] font-black uppercase tracking-widest mb-1">
+              <div className="flex items-center gap-2 text-sky-600 text-[9px] sm:text-[10px] font-black uppercase tracking-widest mb-1">
                 <Route size={13} />
                 <span>Google Maps Route • Floor {selectedFloor}</span>
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="text-lg font-black text-slate-900">{totalRouteDistance.toFixed(1)} m</span>
+                <span className="text-base sm:text-lg font-black text-slate-900">{totalRouteDistance.toFixed(1)} m</span>
                 <span className="text-xs font-bold text-emerald-600">
                   (~{Math.max(5, Math.round(totalRouteDistance / 1.2))}s walk)
                 </span>
@@ -2127,28 +2127,56 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/30 backdrop-blur-sm"
+            className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-sm"
             onClick={() => { setSelectedProduct(null); setClickedProductId(null); }}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden"
-              style={{ width: isMobile ? '92vw' : '380px', maxWidth: '420px' }}
+              initial={{ opacity: 0, y: isMobile ? '100%' : 25, scale: isMobile ? 1 : 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: isMobile ? '100%' : 25, scale: isMobile ? 1 : 0.95 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+              className="relative w-full sm:max-w-md max-h-[88vh] sm:max-h-[85vh] bg-white rounded-t-[2.2rem] sm:rounded-[2rem] border border-slate-100 shadow-2xl flex flex-col overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              <button
-                onClick={() => { setSelectedProduct(null); setClickedProductId(null); }}
-                className="absolute top-4 right-4 z-10 h-8 w-8 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all active:scale-95"
-              >
-                <X size={14} />
-              </button>
+              {/* Mobile swipe indicator drag pill */}
+              <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto mt-2.5 mb-1 sm:hidden shrink-0" />
 
-              <div className="relative px-6 pt-6 pb-4 bg-gradient-to-br from-orange-50 via-amber-50/50 to-white">
+              {/* Header Bar */}
+              <div className="flex items-center justify-between px-4 sm:px-6 pt-2 pb-2.5 border-b border-slate-100 shrink-0 bg-white/95">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-black uppercase tracking-wider shrink-0">
+                    Floor {selectedProduct.floor || selectedProduct.rackId?.floor || 1}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black uppercase tracking-wider truncate">
+                    {selectedProduct.rackId?.rackName || 'Store Rack'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedProduct(null); setClickedProductId(null); }}
+                    className="px-2.5 py-1 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-600 text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-all active:scale-95"
+                    title="View rack in 3D store"
+                  >
+                    <Eye size={12} />
+                    <span>View 3D</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedProduct(null); setClickedProductId(null); }}
+                    className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-all active:scale-90"
+                    title="Close dialog"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Scrollable Modal Content */}
+              <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 pt-3 pb-6 space-y-4">
+                {/* Product Image */}
                 {(selectedProduct.imageUrl || selectedProduct.image) && (
-                  <div className="relative w-full h-48 bg-white rounded-2xl overflow-hidden border border-orange-100 shadow-sm mb-4 group">
+                  <div className="relative w-full h-36 sm:h-48 bg-slate-50 rounded-2xl overflow-hidden border border-orange-100/70 shadow-sm group shrink-0">
                     <img
                       src={selectedProduct.imageUrl || selectedProduct.image}
                       alt={selectedProduct.productName}
@@ -2157,116 +2185,122 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                         (e.currentTarget as HTMLElement).style.display = 'none';
                       }}
                     />
-                    <div className="absolute top-3 left-3 bg-slate-900/85 backdrop-blur-md px-3 py-1 rounded-full text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
+                    <div className="absolute top-2.5 left-2.5 bg-slate-900/85 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[9px] font-black uppercase tracking-wider flex items-center gap-1 shadow-sm">
                       <span>🏢 Floor {selectedProduct.floor || selectedProduct.rackId?.floor || 1}</span>
                     </div>
-                    <div className="absolute bottom-3 right-3 bg-emerald-500/90 backdrop-blur-md px-3 py-1 rounded-xl text-white text-xs font-black shadow-sm">
+                    <div className="absolute bottom-2.5 right-2.5 bg-emerald-600/90 backdrop-blur-md px-3 py-1 rounded-xl text-white text-xs sm:text-sm font-black shadow-md">
                       ₹{selectedProduct.price}
                     </div>
                   </div>
                 )}
 
-                <div className="flex items-start gap-4">
+                {/* Product Title & Fallback Price */}
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug tracking-tight">
+                    {selectedProduct.productName}
+                  </h3>
                   {!(selectedProduct.imageUrl || selectedProduct.image) && (
-                    <div className="h-14 w-14 rounded-2xl bg-white shadow-sm shadow-orange-100 flex items-center justify-center shrink-0 border border-orange-100/50">
-                      <Package size={24} className="text-orange-500" />
-                    </div>
+                    <p className="text-xl sm:text-2xl font-black text-orange-600 italic mt-0.5">₹{selectedProduct.price}</p>
                   )}
-                  <div className="min-w-0 pt-1">
-                    <h3 className="text-lg font-black text-slate-900 leading-tight pr-8 tracking-tight">{selectedProduct.productName}</h3>
-                    {!(selectedProduct.imageUrl || selectedProduct.image) && (
-                      <p className="text-2xl font-black text-orange-600 italic mt-1">₹{selectedProduct.price}</p>
-                    )}
-                  </div>
+                  {selectedProduct.description && (
+                    <p className="text-xs text-slate-500 mt-1 line-clamp-2">{selectedProduct.description}</p>
+                  )}
                 </div>
-              </div>
 
-              <div className="px-6 pb-6 pt-2">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-100/60">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Category</p>
-                    <p className="text-sm font-bold text-slate-800">{selectedProduct.category}</p>
+                {/* Details Grid */}
+                <div className="grid grid-cols-2 gap-2 text-left">
+                  <div className="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-100">
+                    <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Category</p>
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">{selectedProduct.category}</p>
                   </div>
-                  <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-100/60">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Stock</p>
-                    <p className={`text-sm font-bold ${selectedProduct.quantity < 5 ? 'text-rose-500' : 'text-slate-800'}`}>{selectedProduct.quantity} units</p>
+                  <div className="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-100">
+                    <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Stock</p>
+                    <p className={`text-xs sm:text-sm font-bold truncate ${selectedProduct.quantity < 5 ? 'text-rose-500' : 'text-slate-800'}`}>
+                      {selectedProduct.quantity} units
+                    </p>
                   </div>
-                  <div className="col-span-2 bg-orange-50/60 rounded-xl p-3.5 border border-orange-100/50 flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-lg bg-white flex items-center justify-center shadow-sm">
-                      <MapPin size={16} className="text-orange-500" />
+                  <div className="col-span-2 bg-orange-50/70 rounded-xl p-2.5 sm:p-3 border border-orange-100/60 flex items-center gap-2.5">
+                    <div className="h-8 w-8 rounded-lg bg-white flex items-center justify-center shadow-sm shrink-0">
+                      <MapPin size={15} className="text-orange-500" />
                     </div>
-                    <div>
-                      <p className="text-[9px] font-black text-orange-400 uppercase tracking-widest">Store Location</p>
-                      <p className="text-sm font-bold text-slate-800">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[8px] sm:text-[9px] font-black text-orange-500 uppercase tracking-widest">Store Location</p>
+                      <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">
                         Floor {selectedProduct.floor || selectedProduct.rackId?.floor || 1} • {selectedProduct.rackId?.rackName || 'Rack'} • Shelf {selectedProduct.shelfNumber || 1}
                       </p>
                     </div>
                   </div>
                   {selectedProduct.brand && (
-                    <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-100/60">
-                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Brand</p>
-                      <p className="text-sm font-bold text-slate-800">{selectedProduct.brand}</p>
+                    <div className="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-100">
+                      <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Brand</p>
+                      <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">{selectedProduct.brand}</p>
                     </div>
                   )}
                   {selectedProduct.size && (
-                    <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-100/60">
-                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Size</p>
-                      <p className="text-sm font-bold text-slate-800">{selectedProduct.size}</p>
+                    <div className="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-100">
+                      <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Size</p>
+                      <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">{selectedProduct.size}</p>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-8 flex flex-col gap-3">
+                {/* Primary Action Buttons */}
+                <div className="space-y-2 pt-1">
                   <button
                     onClick={() => {
                       toggleShoppingListItem(selectedProduct);
-                      toast({ title: '✓ Added to In-Store Shopping List', description: `${selectedProduct.productName} added to shortest path route` });
+                      toast({
+                        title: shoppingList.some(p => p._id === selectedProduct._id) ? 'Removed from Route' : '✓ Added to Shortest Path Route',
+                        description: `${selectedProduct.productName}`
+                      });
                     }}
-                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 text-white font-black uppercase tracking-widest text-[10px] flex items-center justify-center gap-2 hover:from-orange-600 hover:to-amber-700 transition-all active:scale-95 shadow-md"
+                    className="w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 text-white font-black uppercase tracking-widest text-[10px] sm:text-[11px] flex items-center justify-center gap-2 hover:from-orange-600 hover:to-amber-700 transition-all active:scale-[0.98] shadow-md shadow-orange-500/20"
                   >
-                    <Route size={16} />
+                    <Route size={15} />
                     {shoppingList.some(p => p._id === selectedProduct._id) ? '✓ Added to Route' : '+ Add to Shortest Path Route'}
                   </button>
-                  <div className="flex gap-3">
+                  <div className="flex gap-2">
                     <button
                       onClick={() => handleAddToCart(selectedProduct)}
-                      className="flex-1 h-14 rounded-2xl bg-slate-900 text-white font-black uppercase tracking-widest text-[10px] flex items-center justify-center gap-2 hover:bg-slate-800 transition-all active:scale-95 shadow-sm"
+                      className="flex-1 h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-slate-900 text-white font-black uppercase tracking-widest text-[10px] sm:text-[11px] flex items-center justify-center gap-2 hover:bg-slate-800 transition-all active:scale-[0.98] shadow-sm"
                     >
-                      <ShoppingCart size={16} /> Add to Cart
+                      <ShoppingCart size={15} /> Add to Cart
                     </button>
                     <button
                       onClick={() => handleAddToWishlist(selectedProduct)}
-                      className="h-14 w-14 rounded-2xl bg-white border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 transition-all flex items-center justify-center active:scale-95"
+                      className="h-11 sm:h-12 w-11 sm:w-12 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 transition-all flex items-center justify-center active:scale-95 shrink-0"
+                      title="Wishlist"
                     >
-                      <Heart size={20} />
+                      <Heart size={18} />
                     </button>
                   </div>
                 </div>
 
+                {/* Frequently Paired Together */}
                 {modalSuggestions.length > 0 && (
-                  <div className="mt-6 pt-4 border-t border-slate-100">
-                    <div className="flex items-center gap-1.5 mb-3">
-                      <Sparkles size={14} className="text-orange-500 animate-pulse" />
-                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-800">
+                  <div className="pt-3 border-t border-slate-100">
+                    <div className="flex items-center gap-1.5 mb-2.5">
+                      <Sparkles size={13} className="text-orange-500 animate-pulse" />
+                      <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-slate-800">
                         Frequently Paired Together
                       </p>
                     </div>
-                    <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    <div className="space-y-2 max-h-48 overflow-y-auto pr-1 scrollbar-thin">
                       {modalSuggestions.map((sug) => {
                         const inRoute = shoppingList.some(p => p._id === sug._id);
                         return (
                           <div
                             key={sug._id}
                             onClick={() => handleProductClick(sug)}
-                            className="flex items-center justify-between p-2.5 rounded-2xl bg-orange-50/50 border border-orange-100/70 hover:bg-orange-100/80 transition-all cursor-pointer group active:scale-[0.98]"
-                            title="Click to view this product in store"
+                            className="flex items-center justify-between p-2 sm:p-2.5 rounded-xl sm:rounded-2xl bg-orange-50/50 border border-orange-100/70 hover:bg-orange-100/70 transition-all cursor-pointer group active:scale-[0.98]"
+                            title="Click to view this product"
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              {sug.imageUrl ? (
-                                <img src={sug.imageUrl} alt={sug.productName} className="h-10 w-10 rounded-xl object-cover shrink-0 border border-orange-100" />
+                            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                              {sug.imageUrl || sug.image ? (
+                                <img src={sug.imageUrl || sug.image} alt={sug.productName} className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl object-cover shrink-0 border border-orange-100" />
                               ) : (
-                                <div className="h-10 w-10 rounded-xl bg-white flex items-center justify-center shrink-0 border border-orange-100">
-                                  <Package size={16} className="text-orange-400" />
+                                <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-white flex items-center justify-center shrink-0 border border-orange-100">
+                                  <Package size={14} className="text-orange-400" />
                                 </div>
                               )}
                               <div className="min-w-0">
@@ -2287,14 +2321,14 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                                     description: `${sug.productName}`
                                   });
                                 }}
-                                className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1 ${
+                                className={`px-2 py-1 rounded-lg text-[8px] sm:text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1 ${
                                   inRoute
                                     ? 'bg-emerald-500 text-white shadow-sm'
                                     : 'bg-orange-500 hover:bg-orange-600 text-white shadow-sm active:scale-95'
                                 }`}
                               >
                                 <Plus size={10} className={inRoute ? 'rotate-45' : ''} />
-                                {inRoute ? 'In Route' : 'Route'}
+                                {inRoute ? 'In' : 'Route'}
                               </button>
                               <button
                                 type="button"
@@ -2327,7 +2361,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
             initial={{ opacity: 0, y: 50, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 50, scale: 0.95 }}
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[75] w-[94vw] max-w-xl bg-white/95 backdrop-blur-2xl border-2 border-orange-300 rounded-[2rem] shadow-2xl p-4 sm:p-5"
+            className="fixed bottom-16 sm:bottom-24 left-1/2 -translate-x-1/2 z-[75] w-[94vw] max-w-xl bg-white/95 backdrop-blur-2xl border-2 border-orange-300 rounded-[2rem] shadow-2xl p-3 sm:p-5"
           >
             <div className="flex items-center justify-between pb-2 mb-3 border-b border-orange-100">
               <div className="flex items-center gap-2">
@@ -2420,7 +2454,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
       </AnimatePresence>
 
       {/* Floating Shortest Route Button & Panel */}
-      <div className="absolute bottom-6 right-6 z-40 flex flex-col items-end gap-3 max-w-sm w-full pointer-events-none">
+      <div className="absolute bottom-3 right-2 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-3 max-w-[92vw] sm:max-w-sm w-full pointer-events-none">
         {/* Route Drawer Panel */}
         <AnimatePresence>
           {showShoppingListPanel && (
@@ -2428,7 +2462,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="w-full bg-white/95 backdrop-blur-2xl border border-slate-200 rounded-[2rem] shadow-2xl p-5 pointer-events-auto flex flex-col max-h-[75vh] overflow-hidden"
+              className="w-full bg-white/95 backdrop-blur-2xl border border-slate-200 rounded-[2rem] shadow-2xl p-3.5 sm:p-5 pointer-events-auto flex flex-col max-h-[75vh] overflow-hidden"
             >
               {/* Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
@@ -2474,7 +2508,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                   return (
                     <div
                       key={`route-step-${step.product._id}`}
-                      className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
+                      className={`flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl border transition-all cursor-pointer ${
                         isCompleted
                           ? 'bg-slate-50 border-slate-200 opacity-60'
                           : isCurrentTarget
@@ -2597,7 +2631,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         {/* Floating Route Trigger Button */}
         <button
           onClick={() => setShowShoppingListPanel(!showShoppingListPanel)}
-          className="pointer-events-auto flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-widest shadow-2xl transition-all active:scale-95 border border-slate-700"
+          className="pointer-events-auto flex items-center gap-2 sm:gap-3 px-3 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[9px] sm:text-xs uppercase tracking-widest shadow-2xl transition-all active:scale-95 border border-slate-700"
         >
           <Route size={18} className="text-orange-500 animate-pulse" />
           <span>Shortest Path Route ({shoppingList.length})</span>
