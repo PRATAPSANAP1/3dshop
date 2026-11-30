@@ -156,99 +156,144 @@ interface WalkControlsState {
   turnRight: boolean;
 }
 
+const FirstPersonWalkController = ({
+  walkKeysRef,
+  shopBounds,
+  isMobile,
+}: {
+  walkKeysRef: React.MutableRefObject<WalkControlsState>;
+  shopBounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  isMobile: boolean;
+}) => {
+  const { camera, gl } = useThree();
+  const yaw = useRef(Math.PI); // Facing inward (-Z)
+  const pitch = useRef(0);
+  const isDragging = useRef(false);
+  const lastMousePos = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    // Initial entrance spawn position for walk mode
+    camera.position.set(0, 1.65, shopBounds.maxZ - 2.5);
+    yaw.current = Math.PI;
+    pitch.current = 0;
+  }, [camera, shopBounds.maxZ]);
+
+  // Mouse drag / Touch drag to look around naturally in 360°
+  useEffect(() => {
+    const canvas = gl.domElement;
+
+    const onPointerDown = (e: PointerEvent) => {
+      // Don't drag look if clicking on UI overlay
+      if ((e.target as HTMLElement) !== canvas) return;
+      isDragging.current = true;
+      lastMousePos.current = { x: e.clientX, y: e.clientY };
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isDragging.current) return;
+      const dx = e.clientX - lastMousePos.current.x;
+      const dy = e.clientY - lastMousePos.current.y;
+      lastMousePos.current = { x: e.clientX, y: e.clientY };
+
+      const sens = isMobile ? 0.005 : 0.003;
+      yaw.current -= dx * sens;
+      pitch.current = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, pitch.current - dy * sens));
+    };
+
+    const onPointerUp = () => {
+      isDragging.current = false;
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+
+    return () => {
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }, [gl, isMobile]);
+
+  useFrame((_, delta) => {
+    const keys = walkKeysRef.current;
+    const walkSpeed = 5.5 * delta;
+    const turnSpeed = 2.2 * delta;
+
+    if (keys.turnLeft) yaw.current += turnSpeed;
+    if (keys.turnRight) yaw.current -= turnSpeed;
+
+    // Direction vectors from current yaw
+    const forward = new THREE.Vector3(-Math.sin(yaw.current), 0, -Math.cos(yaw.current));
+    const right = new THREE.Vector3(forward.z, 0, -forward.x);
+
+    const move = new THREE.Vector3(0, 0, 0);
+    if (keys.forward) move.add(forward);
+    if (keys.backward) move.sub(forward);
+    if (keys.right) move.add(right);
+    if (keys.left) move.sub(right);
+
+    if (move.lengthSq() > 0) {
+      move.normalize().multiplyScalar(walkSpeed);
+      camera.position.add(move);
+
+      // Clamp inside store walls
+      camera.position.x = Math.max(shopBounds.minX + 0.8, Math.min(shopBounds.maxX - 0.8, camera.position.x));
+      camera.position.z = Math.max(shopBounds.minZ + 0.8, Math.min(shopBounds.maxZ - 0.8, camera.position.z));
+    }
+
+    camera.position.y = 1.65;
+
+    // Look at target based on yaw and pitch
+    const lookTarget = new THREE.Vector3(
+      camera.position.x - Math.sin(yaw.current) * Math.cos(pitch.current) * 10,
+      camera.position.y + Math.sin(pitch.current) * 10,
+      camera.position.z - Math.cos(yaw.current) * Math.cos(pitch.current) * 10
+    );
+    camera.lookAt(lookTarget);
+  });
+
+  return null;
+};
+
 const CameraPresetRig = ({
   mode,
   controlsRef,
   isMobile,
-  walkKeysRef,
-  shopBounds,
 }: {
   mode: 'showroom' | 'walk' | 'map';
   controlsRef: React.RefObject<any>;
   isMobile: boolean;
-  walkKeysRef: React.MutableRefObject<WalkControlsState>;
-  shopBounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }) => {
   const { camera } = useThree();
   const isTransitioning = useRef(false);
   const targetPos = useRef(new THREE.Vector3(0, 13, 19));
   const targetLook = useRef(new THREE.Vector3(0, 0.8, 0));
-  const walkHeading = useRef(0); // in radians
 
   useEffect(() => {
-    if (mode === 'walk') {
-      targetPos.current.set(0, 1.65, shopBounds.maxZ - 2);
-      targetLook.current.set(0, 1.65, -shopBounds.maxZ + 4);
-      walkHeading.current = Math.PI; // facing forward into store (-Z)
-    } else if (mode === 'map') {
+    if (mode === 'map') {
       targetPos.current.set(0, isMobile ? 30 : 25, 2.5);
       targetLook.current.set(0, 0, 0);
-    } else {
+      isTransitioning.current = true;
+    } else if (mode === 'showroom') {
       targetPos.current.set(0, isMobile ? 22 : 12, isMobile ? 22 : 18);
       targetLook.current.set(0, 0.8, 0);
+      isTransitioning.current = true;
+    } else {
+      isTransitioning.current = false;
     }
-    isTransitioning.current = true;
-  }, [mode, isMobile, shopBounds.maxZ]);
+  }, [mode, isMobile]);
 
   useFrame((_, delta) => {
-    if (isTransitioning.current) {
-      const step = Math.min(1, delta * 4.5);
-      camera.position.lerp(targetPos.current, step);
-      if (controlsRef.current) {
-        controlsRef.current.target.lerp(targetLook.current, step);
-        controlsRef.current.update();
-      }
-      if (camera.position.distanceTo(targetPos.current) < 0.1) {
-        isTransitioning.current = false;
-      }
-      return;
+    if (!isTransitioning.current || mode === 'walk') return;
+    const step = Math.min(1, delta * 4.5);
+    camera.position.lerp(targetPos.current, step);
+    if (controlsRef.current) {
+      controlsRef.current.target.lerp(targetLook.current, step);
+      controlsRef.current.update();
     }
-
-    if (mode === 'walk') {
-      const keys = walkKeysRef.current;
-      const walkSpeed = 5.2 * delta;
-      const turnSpeed = 2.4 * delta;
-
-      // Turning
-      if (keys.turnLeft) {
-        walkHeading.current += turnSpeed;
-      }
-      if (keys.turnRight) {
-        walkHeading.current -= turnSpeed;
-      }
-
-      // Compute forward vector from current view or heading
-      const forwardDir = new THREE.Vector3(-Math.sin(walkHeading.current), 0, -Math.cos(walkHeading.current));
-      const rightDir = new THREE.Vector3(forwardDir.z, 0, -forwardDir.x);
-
-      const moveVec = new THREE.Vector3(0, 0, 0);
-      if (keys.forward) moveVec.add(forwardDir);
-      if (keys.backward) moveVec.sub(forwardDir);
-      if (keys.right) moveVec.add(rightDir);
-      if (keys.left) moveVec.sub(rightDir);
-
-      if (moveVec.lengthSq() > 0) {
-        moveVec.normalize().multiplyScalar(walkSpeed);
-        camera.position.add(moveVec);
-
-        // Clamp camera position within store walls
-        camera.position.x = Math.max(shopBounds.minX + 0.8, Math.min(shopBounds.maxX - 0.8, camera.position.x));
-        camera.position.z = Math.max(shopBounds.minZ + 0.8, Math.min(shopBounds.maxZ - 0.8, camera.position.z));
-      }
-
-      // Always maintain realistic eye-level height in walk mode
-      camera.position.y = 1.65;
-
-      // Point OrbitControls target 3 meters in front of the camera
-      if (controlsRef.current) {
-        const lookAhead = new THREE.Vector3(
-          camera.position.x - Math.sin(walkHeading.current) * 3,
-          1.65,
-          camera.position.z - Math.cos(walkHeading.current) * 3
-        );
-        controlsRef.current.target.copy(lookAhead);
-        controlsRef.current.update();
-      }
+    if (camera.position.distanceTo(targetPos.current) < 0.1) {
+      isTransitioning.current = false;
     }
   });
 
@@ -1416,32 +1461,39 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               stopLabels={routeStopLabels}
             />
 
-            <CameraPresetRig
-              mode={cameraMode}
-              controlsRef={orbitControlsRef}
-              isMobile={isMobile}
-              walkKeysRef={walkKeysRef}
-              shopBounds={{
-                minX: -(shopConfig?.width || 30) / 2,
-                maxX: (shopConfig?.width || 30) / 2,
-                minZ: -(shopConfig?.depth || 20) / 2,
-                maxZ: (shopConfig?.depth || 20) / 2,
-              }}
-            />
-            <OrbitControls
-              ref={orbitControlsRef}
-              maxPolarAngle={cameraMode === 'walk' ? Math.PI / 1.95 : Math.PI / 2.05}
-              minPolarAngle={cameraMode === 'walk' ? Math.PI / 2.8 : 0}
-              minDistance={cameraMode === 'walk' ? 0.2 : 1.2}
-              maxDistance={cameraMode === 'walk' ? 6 : 50}
-              target={[0, 0.8, 0]}
-              enableDamping
-              dampingFactor={0.05}
-              enablePan={cameraMode !== 'walk'}
-              screenSpacePanning={true}
-              zoomToCursor={cameraMode !== 'walk'}
-              panSpeed={1.2}
-            />
+            {cameraMode === 'walk' ? (
+              <FirstPersonWalkController
+                walkKeysRef={walkKeysRef}
+                shopBounds={{
+                  minX: -(shopConfig?.width || 30) / 2,
+                  maxX: (shopConfig?.width || 30) / 2,
+                  minZ: -(shopConfig?.depth || 20) / 2,
+                  maxZ: (shopConfig?.depth || 20) / 2,
+                }}
+                isMobile={isMobile}
+              />
+            ) : (
+              <>
+                <CameraPresetRig
+                  mode={cameraMode}
+                  controlsRef={orbitControlsRef}
+                  isMobile={isMobile}
+                />
+                <OrbitControls
+                  ref={orbitControlsRef}
+                  maxPolarAngle={Math.PI / 2.05}
+                  minDistance={1.2}
+                  maxDistance={50}
+                  target={[0, 0.8, 0]}
+                  enableDamping
+                  dampingFactor={0.05}
+                  enablePan={true}
+                  screenSpacePanning={true}
+                  zoomToCursor={true}
+                  panSpeed={1.2}
+                />
+              </>
+            )}
             <Environment preset="apartment" />
           </Canvas>
 
