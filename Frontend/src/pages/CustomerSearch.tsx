@@ -1126,11 +1126,6 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               depth={shopConfig?.depth || 20}
             />
 
-            <StoreDimensionsOverlay3D
-              width={shopConfig?.width || 30}
-              depth={shopConfig?.depth || 20}
-              floor={selectedFloor}
-            />
             <StoreInteriorDecor3D
               width={shopConfig?.width || 30}
               depth={shopConfig?.depth || 20}
