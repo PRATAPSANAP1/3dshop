@@ -2135,7 +2135,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: isMobile ? '100%' : 25, scale: isMobile ? 1 : 0.95 }}
               transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-              className="relative w-full sm:max-w-md max-h-[88vh] sm:max-h-[85vh] bg-white rounded-t-[2.2rem] sm:rounded-[2rem] border border-slate-100 shadow-2xl flex flex-col overflow-hidden"
+              className="relative w-full sm:max-w-md max-h-[82vh] sm:max-h-[85vh] bg-white rounded-t-[2.2rem] sm:rounded-[2rem] border border-slate-100 shadow-2xl flex flex-col overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Mobile swipe indicator drag pill */}
@@ -2173,7 +2173,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               </div>
 
               {/* Scrollable Modal Content */}
-              <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 pt-3 pb-6 space-y-4">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 pt-3 pb-4 space-y-3 sm:space-y-4">
                 {/* Product Image */}
                 {(selectedProduct.imageUrl || selectedProduct.image) && (
                   <div className="relative w-full h-36 sm:h-48 bg-slate-50 rounded-2xl overflow-hidden border border-orange-100/70 shadow-sm group shrink-0">
@@ -2244,38 +2244,6 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                   )}
                 </div>
 
-                {/* Primary Action Buttons */}
-                <div className="space-y-2 pt-1">
-                  <button
-                    onClick={() => {
-                      toggleShoppingListItem(selectedProduct);
-                      toast({
-                        title: shoppingList.some(p => p._id === selectedProduct._id) ? 'Removed from Route' : '✓ Added to Shortest Path Route',
-                        description: `${selectedProduct.productName}`
-                      });
-                    }}
-                    className="w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 text-white font-black uppercase tracking-widest text-[10px] sm:text-[11px] flex items-center justify-center gap-2 hover:from-orange-600 hover:to-amber-700 transition-all active:scale-[0.98] shadow-md shadow-orange-500/20"
-                  >
-                    <Route size={15} />
-                    {shoppingList.some(p => p._id === selectedProduct._id) ? '✓ Added to Route' : '+ Add to Shortest Path Route'}
-                  </button>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleAddToCart(selectedProduct)}
-                      className="flex-1 h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-slate-900 text-white font-black uppercase tracking-widest text-[10px] sm:text-[11px] flex items-center justify-center gap-2 hover:bg-slate-800 transition-all active:scale-[0.98] shadow-sm"
-                    >
-                      <ShoppingCart size={15} /> Add to Cart
-                    </button>
-                    <button
-                      onClick={() => handleAddToWishlist(selectedProduct)}
-                      className="h-11 sm:h-12 w-11 sm:w-12 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 transition-all flex items-center justify-center active:scale-95 shrink-0"
-                      title="Wishlist"
-                    >
-                      <Heart size={18} />
-                    </button>
-                  </div>
-                </div>
-
                 {/* Frequently Paired Together */}
                 {modalSuggestions.length > 0 && (
                   <div className="pt-3 border-t border-slate-100">
@@ -2285,7 +2253,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                         Frequently Paired Together
                       </p>
                     </div>
-                    <div className="space-y-2 max-h-48 overflow-y-auto pr-1 scrollbar-thin">
+                    <div className="space-y-2 pr-1">
                       {modalSuggestions.map((sug) => {
                         const inRoute = shoppingList.some(p => p._id === sug._id);
                         return (
@@ -2348,6 +2316,40 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                     </div>
                   </div>
                 )}
+
+                {/* Primary Action Buttons — moved to sticky footer below */}
+              </div>
+
+              {/* Sticky Footer — Action Buttons (always visible, never scrolls off) */}
+              <div className="shrink-0 px-4 sm:px-6 pt-3 pb-4 sm:pb-5 border-t border-slate-100 bg-white space-y-2">
+                  <button
+                    onClick={() => {
+                      toggleShoppingListItem(selectedProduct);
+                      toast({
+                        title: shoppingList.some(p => p._id === selectedProduct._id) ? 'Removed from Route' : '✓ Added to Shortest Path Route',
+                        description: `${selectedProduct.productName}`
+                      });
+                    }}
+                    className="w-full h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 text-white font-black uppercase tracking-widest text-[10px] sm:text-[11px] flex items-center justify-center gap-2 hover:from-orange-600 hover:to-amber-700 transition-all active:scale-[0.98] shadow-md shadow-orange-500/20"
+                  >
+                    <Route size={15} />
+                    {shoppingList.some(p => p._id === selectedProduct._id) ? '✓ Added to Route' : '+ Add to Shortest Path Route'}
+                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleAddToCart(selectedProduct)}
+                      className="flex-1 h-11 sm:h-12 rounded-xl sm:rounded-2xl bg-slate-900 text-white font-black uppercase tracking-widest text-[10px] sm:text-[11px] flex items-center justify-center gap-2 hover:bg-slate-800 transition-all active:scale-[0.98] shadow-sm"
+                    >
+                      <ShoppingCart size={15} /> Add to Cart
+                    </button>
+                    <button
+                      onClick={() => handleAddToWishlist(selectedProduct)}
+                      className="h-11 sm:h-12 w-11 sm:w-12 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 transition-all flex items-center justify-center active:scale-95 shrink-0"
+                      title="Wishlist"
+                    >
+                      <Heart size={18} />
+                    </button>
+                  </div>
               </div>
             </motion.div>
           </motion.div>
