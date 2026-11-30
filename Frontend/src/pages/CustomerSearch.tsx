@@ -92,7 +92,17 @@ const BouncingArrow = ({ height, rackName }: any) => {
   );
 };
 
-const SupermarketRack = ({ rack, products, isHighlighted, highlightedProductId, setSelectedProduct, searchActive, clickedProductId }: any) => {
+const SupermarketRack = ({
+  rack,
+  products,
+  isHighlighted,
+  highlightedProductId,
+  setSelectedProduct,
+  searchActive,
+  clickedProductId,
+  routeProductIds = new Set<string>(),
+  routeActive = false,
+}: any) => {
   const width = rack.width || 2;
   const height = rack.height || 3;
   const depth = 0.4;
@@ -100,6 +110,9 @@ const SupermarketRack = ({ rack, products, isHighlighted, highlightedProductId, 
   const columns = rack.columns || 3;
   const shelfHeight = height / shelves;
   const columnWidth = width / columns;
+
+  const rackHasRouteProduct = products.some((p: Product) => routeProductIds.has(p._id));
+  const rackDimmed = (searchActive && !isHighlighted) || (routeActive && !rackHasRouteProduct && !isHighlighted);
 
   return (
     <group position={[rack.positionX, rack.positionY || 0, rack.positionZ]} rotation={[0, (rack.rotation || 0) * Math.PI / 180, 0]}>
@@ -110,7 +123,7 @@ const SupermarketRack = ({ rack, products, isHighlighted, highlightedProductId, 
         shelves={shelves}
         rackName={rack.rackName}
         color={rack.color || '#EA580C'}
-        dimmed={searchActive && !isHighlighted}
+        dimmed={rackDimmed}
         isHighlighted={isHighlighted}
       />
 
@@ -123,10 +136,35 @@ const SupermarketRack = ({ rack, products, isHighlighted, highlightedProductId, 
         const productY = -height / 2 + shelfHeight * (shelfIndex + 0.5);
         const productSize = [columnWidth * 0.72, shelfHeight * 0.62, 0.24] as [number, number, number];
         const productColors = ['#f97316', '#8b5cf6', '#06b6d4', '#ec4899', '#10b981', '#f59e0b', '#3b82f6', '#ef4444'];
+        
         const isProductHighlighted = highlightedProductId === product._id;
         const isClicked = clickedProductId === product._id;
-        const productColor = isProductHighlighted ? '#22c55e' : isClicked ? '#f59e0b' : productColors[index % productColors.length];
-        const shouldDim = searchActive && !isProductHighlighted && !isClicked;
+        const isInRoute = routeProductIds.has(product._id);
+
+        let productColor = productColors[index % productColors.length];
+        let glow = isProductHighlighted || isClicked;
+        let shouldDim = false;
+
+        if (routeActive) {
+          if (isInRoute) {
+            // Keep bright vibrant color with green/gold glow
+            productColor = '#22c55e';
+            glow = true;
+            shouldDim = false;
+          } else {
+            // All other non-route products turn solid dark / black
+            productColor = '#0f172a';
+            glow = false;
+            shouldDim = true;
+          }
+        } else if (searchActive) {
+          productColor = isProductHighlighted ? '#22c55e' : isClicked ? '#f59e0b' : productColors[index % productColors.length];
+          shouldDim = !isProductHighlighted && !isClicked;
+        } else if (isProductHighlighted) {
+          productColor = '#22c55e';
+        } else if (isClicked) {
+          productColor = '#f59e0b';
+        }
 
         return (
           <ProductBoxMesh
@@ -135,7 +173,7 @@ const SupermarketRack = ({ rack, products, isHighlighted, highlightedProductId, 
             position={[productX, productY, 0.06]}
             size={productSize}
             accentColor={productColor}
-            glow={isProductHighlighted || isClicked}
+            glow={glow}
             dimmed={shouldDim}
             onClick={() => setSelectedProduct(product)}
           />
@@ -566,25 +604,261 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
     });
   }, [optimizedRoute, doors, shopConfig]);
 
+  const findAStarAislePath = useCallback(
+    (
+      start: { x: number; z: number },
+      goal: { x: number; z: number },
+      floorRacks: Rack[],
+      shopW: number,
+      shopD: number
+    ): [number, number, number][] => {
+      const CELL_SIZE = 0.5;
+      const minX = -shopW / 2;
+      const maxX = shopW / 2;
+      const minZ = -shopD / 2;
+      const maxZ = shopD / 2;
+      const cols = Math.floor((maxX - minX) / CELL_SIZE);
+      const rows = Math.floor((maxZ - minZ) / CELL_SIZE);
+
+      const toGrid = (x: number, z: number) => ({
+        gx: Math.max(0, Math.min(cols - 1, Math.floor((x - minX) / CELL_SIZE))),
+        gz: Math.max(0, Math.min(rows - 1, Math.floor((z - minZ) / CELL_SIZE))),
+      });
+
+      const toWorld = (gx: number, gz: number) => ({
+        x: minX + (gx + 0.5) * CELL_SIZE,
+        z: minZ + (gz + 0.5) * CELL_SIZE,
+      });
+
+      // Grid of blocked cells (occupied by racks + safety buffer)
+      const grid = new Uint8Array(cols * rows);
+
+      floorRacks.forEach(rack => {
+        const rad = ((rack.rotation || 0) * Math.PI) / 180;
+        const cos = Math.abs(Math.cos(rad));
+        const sin = Math.abs(Math.sin(rad));
+        const rw = (rack.width || 2) * cos + (rack.depth || 0.4) * sin;
+        const rd = (rack.width || 2) * sin + (rack.depth || 0.4) * cos;
+        const pad = 0.25; // aisle safety margin
+
+        const rxMin = rack.positionX - rw / 2 - pad;
+        const rxMax = rack.positionX + rw / 2 + pad;
+        const rzMin = rack.positionZ - rd / 2 - pad;
+        const rzMax = rack.positionZ + rd / 2 + pad;
+
+        const gStart = toGrid(rxMin, rzMin);
+        const gEnd = toGrid(rxMax, rzMax);
+
+        for (let gx = gStart.gx; gx <= gEnd.gx; gx++) {
+          for (let gz = gStart.gz; gz <= gEnd.gz; gz++) {
+            grid[gz * cols + gx] = 1; // blocked
+          }
+        }
+      });
+
+      const startG = toGrid(start.x, start.z);
+      const goalG = toGrid(goal.x, goal.z);
+
+      // Free start and goal cells so path connects seamlessly
+      grid[startG.gz * cols + startG.gx] = 0;
+      grid[goalG.gz * cols + goalG.gx] = 0;
+
+      // A* Search
+      const openSet: number[] = [startG.gz * cols + startG.gx];
+      const cameFrom = new Map<number, number>();
+      const gScore = new Float32Array(cols * rows).fill(Infinity);
+      const fScore = new Float32Array(cols * rows).fill(Infinity);
+
+      const startIndex = startG.gz * cols + startG.gx;
+      gScore[startIndex] = 0;
+      fScore[startIndex] = Math.hypot(goalG.gx - startG.gx, goalG.gz - startG.gz);
+
+      const neighbors = [
+        { dx: 1, dz: 0, cost: 1 },
+        { dx: -1, dz: 0, cost: 1 },
+        { dx: 0, dz: 1, cost: 1 },
+        { dx: 0, dz: -1, cost: 1 },
+        { dx: 1, dz: 1, cost: 1.414 },
+        { dx: -1, dz: 1, cost: 1.414 },
+        { dx: 1, dz: -1, cost: 1.414 },
+        { dx: -1, dz: -1, cost: 1.414 },
+      ];
+
+      let foundGoal = false;
+      let closestIdx = startIndex;
+      let minH = fScore[startIndex];
+      let iterations = 0;
+
+      while (openSet.length > 0 && iterations < 3500) {
+        iterations++;
+        let bestIdxInOpen = 0;
+        let lowestF = fScore[openSet[0]];
+        for (let i = 1; i < openSet.length; i++) {
+          if (fScore[openSet[i]] < lowestF) {
+            lowestF = fScore[openSet[i]];
+            bestIdxInOpen = i;
+          }
+        }
+
+        const current = openSet.splice(bestIdxInOpen, 1)[0];
+        const cgx = current % cols;
+        const cgz = Math.floor(current / cols);
+
+        if (cgx === goalG.gx && cgz === goalG.gz) {
+          foundGoal = true;
+          break;
+        }
+
+        const hCurrent = Math.hypot(goalG.gx - cgx, goalG.gz - cgz);
+        if (hCurrent < minH) {
+          minH = hCurrent;
+          closestIdx = current;
+        }
+
+        for (const n of neighbors) {
+          const ngx = cgx + n.dx;
+          const ngz = cgz + n.dz;
+          if (ngx < 0 || ngx >= cols || ngz < 0 || ngz >= rows) continue;
+          const nIndex = ngz * cols + ngx;
+          if (grid[nIndex] === 1 && !(ngx === goalG.gx && ngz === goalG.gz)) continue;
+
+          const tentativeG = gScore[current] + n.cost;
+          if (tentativeG < gScore[nIndex]) {
+            cameFrom.set(nIndex, current);
+            gScore[nIndex] = tentativeG;
+            const h = Math.hypot(goalG.gx - ngx, goalG.gz - ngz);
+            fScore[nIndex] = tentativeG + h;
+            if (!openSet.includes(nIndex)) {
+              openSet.push(nIndex);
+            }
+          }
+        }
+      }
+
+      // Reconstruct path
+      const pathNodes: [number, number, number][] = [];
+      let curr = foundGoal ? goalG.gz * cols + goalG.gx : closestIdx;
+      while (curr !== undefined) {
+        const gx = curr % cols;
+        const gz = Math.floor(curr / cols);
+        const w = toWorld(gx, gz);
+        pathNodes.push([w.x, 0.22, w.z]);
+        curr = cameFrom.get(curr)!;
+      }
+      pathNodes.reverse();
+
+      if (pathNodes.length === 0) {
+        return [
+          [start.x, 0.22, start.z],
+          [goal.x, 0.22, goal.z],
+        ];
+      }
+
+      // Ensure exact start and goal points are preserved
+      pathNodes[0] = [start.x, 0.22, start.z];
+      pathNodes[pathNodes.length - 1] = [goal.x, 0.22, goal.z];
+
+      // Downsample/smooth path nodes along straight segments
+      const smoothed: [number, number, number][] = [pathNodes[0]];
+      for (let i = 1; i < pathNodes.length - 1; i++) {
+        const prev = smoothed[smoothed.length - 1];
+        const currP = pathNodes[i];
+        const next = pathNodes[i + 1];
+        const dx1 = currP[0] - prev[0];
+        const dz1 = currP[2] - prev[2];
+        const dx2 = next[0] - currP[0];
+        const dz2 = next[2] - currP[2];
+        const cross = dx1 * dz2 - dz1 * dx2;
+        if (Math.abs(cross) > 0.05 || i % 3 === 0) {
+          smoothed.push(currP);
+        }
+      }
+      smoothed.push(pathNodes[pathNodes.length - 1]);
+
+      return smoothed;
+    },
+    []
+  );
+
+  const getRackFrontAccessPoint = useCallback((rack?: Rack): { x: number; z: number } => {
+    if (!rack) return { x: 0, z: 0 };
+    const rad = ((rack.rotation || 0) * Math.PI) / 180;
+    // Shelf front is facing the positive normal of the rack rotation
+    const frontDistance = (rack.depth || 0.4) / 2 + 0.65;
+    const frontX = rack.positionX + Math.sin(rad) * frontDistance;
+    const frontZ = rack.positionZ + Math.cos(rad) * frontDistance;
+    return { x: frontX, z: frontZ };
+  }, []);
+
   const routePoints = useMemo(() => {
     if (optimizedRoute.length === 0) return [];
-    const floorSteps = optimizedRoute.filter(step => (Number(step.product.floor || step.product.rackId?.floor) || 1) === selectedFloor);
+    const floorSteps = optimizedRoute.filter(
+      step => (Number(step.product.floor || step.product.rackId?.floor) || 1) === selectedFloor
+    );
     if (floorSteps.length === 0) return [];
 
-    const entryDoor = currentFloorDoors.find(d => d.doorType === 'entry') || doors.find(d => d.doorType === 'entry') || { positionX: 0, positionZ: (shopConfig.depth || 20) / 2 };
-    const exitDoor = currentFloorDoors.find(d => d.doorType === 'exit') || doors.find(d => d.doorType === 'exit') || { positionX: 0, positionZ: -(shopConfig.depth || 20) / 2 };
+    const entryDoor =
+      currentFloorDoors.find(d => d.doorType === 'entry') ||
+      doors.find(d => d.doorType === 'entry') || {
+        positionX: 0,
+        positionZ: (shopConfig.depth || 20) / 2,
+      };
+    const exitDoor =
+      currentFloorDoors.find(d => d.doorType === 'exit') ||
+      doors.find(d => d.doorType === 'exit') || {
+        positionX: 0,
+        positionZ: -(shopConfig.depth || 20) / 2,
+      };
 
-    const pts: [number, number, number][] = [
-      [entryDoor.positionX, 0.2, entryDoor.positionZ]
+    const currentFloorRackList = racks.filter(r => (Number(r.floor) || 1) === selectedFloor);
+    const shopW = shopConfig.width || 30;
+    const shopD = shopConfig.depth || 20;
+
+    const waypoints: { x: number; z: number }[] = [
+      { x: entryDoor.positionX, z: entryDoor.positionZ },
     ];
 
     floorSteps.forEach(step => {
-      pts.push([step.x, 0.5, step.z]);
+      // Find rack object to get its rotation and front access aisle position
+      let stepRack: Rack | undefined;
+      if (step.product.rackId && typeof step.product.rackId === 'object') {
+        stepRack = step.product.rackId as Rack;
+      } else {
+        stepRack = racks.find(r => r._id === (step.product.rackId as any));
+      }
+      const accessPoint = getRackFrontAccessPoint(stepRack);
+      waypoints.push(accessPoint);
     });
 
-    pts.push([exitDoor.positionX, 0.2, exitDoor.positionZ]);
-    return pts;
-  }, [optimizedRoute, doors, currentFloorDoors, selectedFloor, shopConfig]);
+    waypoints.push({ x: exitDoor.positionX, z: exitDoor.positionZ });
+
+    // Build continuous obstacle-avoiding aisle route connecting all waypoints
+    const allPts: [number, number, number][] = [];
+    for (let i = 0; i < waypoints.length - 1; i++) {
+      const segment = findAStarAislePath(
+        waypoints[i],
+        waypoints[i + 1],
+        currentFloorRackList,
+        shopW,
+        shopD
+      );
+      if (i > 0) {
+        segment.shift(); // avoid duplicate joining point
+      }
+      allPts.push(...segment);
+    }
+
+    return allPts;
+  }, [
+    optimizedRoute,
+    doors,
+    currentFloorDoors,
+    selectedFloor,
+    shopConfig,
+    racks,
+    findAStarAislePath,
+    getRackFrontAccessPoint,
+  ]);
 
   const routeStopLabels = useMemo(() => {
     if (optimizedRoute.length === 0) return [];
@@ -1460,6 +1734,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                 setSelectedProduct={handleProductClick}
                 searchActive={showArrow}
                 clickedProductId={clickedProductId}
+                routeProductIds={new Set(shoppingList.map(p => p._id))}
+                routeActive={shoppingList.length > 0}
               />
             ))}
 
