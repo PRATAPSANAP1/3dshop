@@ -496,30 +496,10 @@ export const StoreInteriorDecor3D: React.FC<{
   totalFloors?: number;
   currentFloor?: number;
   exitPosition?: [number, number];
-}> = ({ width, depth, shopName = 'SHOWROOM', totalFloors = 1, currentFloor = 1, exitPosition }) => {
+}> = ({ width, depth, shopName = 'SHOWROOM', totalFloors = 1, currentFloor = 1 }) => {
   const wallHeight = 4.6;
   const halfW = width / 2;
   const halfD = depth / 2;
-
-  const trackPositions = useMemo(() => {
-    const count = Math.max(4, Math.floor(depth / 2.2));
-    const zs: number[] = [];
-    for (let i = 0; i < count; i++) {
-      zs.push(-halfD + 1.8 + (i * (depth - 3.6)) / Math.max(1, count - 1));
-    }
-    return zs;
-  }, [depth, halfD]);
-
-  const checkoutX = exitPosition ? exitPosition[0] + (exitPosition[0] > 0 ? -2.4 : 2.4) : -width / 4;
-  const checkoutZ = exitPosition ? exitPosition[1] : -halfD + 2.2;
-  const emblemRef = useRef<THREE.Group>(null);
-
-  useFrame(({ clock }) => {
-    if (emblemRef.current) {
-      emblemRef.current.rotation.y = clock.getElapsedTime() * 0.8;
-      emblemRef.current.position.y = 1.65 + Math.sin(clock.getElapsedTime() * 2) * 0.12;
-    }
-  });
 
   const plantPositions: [number, number][] = [
     [-halfW + 1.1, halfD - 1.1],
@@ -642,80 +622,6 @@ export const StoreInteriorDecor3D: React.FC<{
           </group>
         </>
       )}
-
-      {/* Dual Black Ceiling Track Lighting Rails + Spotlight Cans */}
-      {[-width * 0.2, width * 0.2].map((tx, railIdx) => (
-        <group key={`track-rail-${railIdx}`} position={[tx, wallHeight - 0.15, 0]}>
-          <Box args={[0.14, 0.08, depth - 1.5]}>
-            <meshStandardMaterial color="#18181b" metalness={0.6} roughness={0.35} />
-          </Box>
-          {trackPositions.map((tz, spotIdx) => (
-            <group key={`spot-${railIdx}-${spotIdx}`} position={[0, -0.14, tz]}>
-              <mesh rotation={[0.35, 0, railIdx === 0 ? -0.35 : 0.35]}>
-                <cylinderGeometry args={[0.07, 0.09, 0.22, 8]} />
-                <meshStandardMaterial color="#18181b" metalness={0.5} roughness={0.4} />
-              </mesh>
-              <mesh position={[0, -0.09, 0]}>
-                <sphereGeometry args={[0.055, 8, 8]} />
-                <meshBasicMaterial color="#fffbeb" />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      ))}
-
-      {/* Center Showroom Display Island with Rotating 3D Emblem */}
-      <group position={[0, 0, -halfD + 5.5]}>
-        <Box args={[1.6, 0.42, 0.75]} position={[0, 0.21, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#4a2c1d" roughness={0.65} />
-        </Box>
-        <Box args={[1.4, 0.78, 0.85]} position={[0, 0.39, -1.35]} castShadow receiveShadow>
-          <meshStandardMaterial color="#3b2114" roughness={0.55} />
-        </Box>
-        <Box args={[0.7, 0.42, 0.85]} position={[-1.0, 0.21, -1.35]} castShadow receiveShadow>
-          <meshStandardMaterial color="#3b2114" roughness={0.55} />
-        </Box>
-        {/* Animated floating holographic store emblem */}
-        <group ref={emblemRef} position={[0, 1.65, -1.35]}>
-          <mesh>
-            <octahedronGeometry args={[0.32]} />
-            <meshStandardMaterial color="#f97316" emissive="#f97316" emissiveIntensity={0.65} metalness={0.7} roughness={0.2} />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.52, 0.025, 8, 32]} />
-            <meshBasicMaterial color="#38bdf8" />
-          </mesh>
-        </group>
-      </group>
-
-      {/* Sleek Retail Checkout / Billing Counter near Exit */}
-      <group position={[checkoutX, 0, checkoutZ]}>
-        <Box args={[2.2, 0.95, 0.85]} position={[0, 0.475, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#ffffff" roughness={0.35} metalness={0.1} />
-        </Box>
-        <Box args={[2.3, 0.08, 0.95]} position={[0, 0.98, 0]} castShadow>
-          <meshStandardMaterial color="#27272a" roughness={0.3} metalness={0.2} />
-        </Box>
-        <Box args={[2.22, 0.14, 0.03]} position={[0, 0.72, 0.43]}>
-          <meshStandardMaterial color="#f97316" emissive="#f97316" emissiveIntensity={0.2} />
-        </Box>
-        <Box args={[0.45, 0.32, 0.04]} position={[-0.4, 1.24, 0]}>
-          <meshStandardMaterial color="#1e293b" metalness={0.5} roughness={0.3} />
-        </Box>
-        <Box args={[0.4, 0.26, 0.02]} position={[-0.4, 1.24, 0.02]}>
-          <meshBasicMaterial color="#38bdf8" />
-        </Box>
-        <Text
-          position={[0, 1.65, 0]}
-          fontSize={0.22}
-          color="#0f172a"
-          fontWeight="900"
-          anchorX="center"
-          anchorY="bottom"
-        >
-          BILLING COUNTER
-        </Text>
-      </group>
 
       {/* Multi-Floor Stairs / Lift Transition Zone when store has 2+ floors */}
       {totalFloors > 1 && (
