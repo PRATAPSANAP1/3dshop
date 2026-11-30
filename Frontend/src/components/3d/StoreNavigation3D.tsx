@@ -698,7 +698,19 @@ export const StoreInteriorDecor3D: React.FC<{
   totalFloors?: number;
   currentFloor?: number;
   exitPosition?: [number, number];
-}> = ({ width, depth, shopName = 'SHOWROOM', totalFloors = 1, currentFloor = 1 }) => {
+  stairsHighlighted?: boolean;
+  stairsTargetFloor?: number;
+  onStairsClick?: () => void;
+}> = ({
+  width,
+  depth,
+  shopName = 'SHOWROOM',
+  totalFloors = 1,
+  currentFloor = 1,
+  stairsHighlighted = false,
+  stairsTargetFloor,
+  onStairsClick,
+}) => {
   const wallHeight = 4.6;
   const halfW = width / 2;
   const halfD = depth / 2;
@@ -827,10 +839,30 @@ export const StoreInteriorDecor3D: React.FC<{
 
       {/* Multi-Floor Stairs / Lift Transition Zone when store has 2+ floors */}
       {totalFloors > 1 && (
-        <group position={[halfW - 1.8, 0, -halfD + 2.2]}>
+        <group
+          position={[halfW - 1.8, 0, -halfD + 2.2]}
+          onClick={(e) => {
+            if (onStairsClick) {
+              e.stopPropagation();
+              onStairsClick();
+            }
+          }}
+        >
           <Plane args={[2.2, 2.2]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-            <meshBasicMaterial color="#0ea5e9" transparent opacity={0.18} />
+            <meshBasicMaterial color={stairsHighlighted ? '#22c55e' : '#0ea5e9'} transparent opacity={stairsHighlighted ? 0.35 : 0.18} />
           </Plane>
+          {stairsHighlighted && (
+            <>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
+                <ringGeometry args={[1.1, 1.38, 32]} />
+                <meshBasicMaterial color="#22c55e" transparent opacity={0.95} side={THREE.DoubleSide} />
+              </mesh>
+              <mesh position={[0, 2.35, 0]} rotation={[Math.PI, 0, 0]}>
+                <coneGeometry args={[0.38, 0.72, 16]} />
+                <meshStandardMaterial color="#f97316" emissive="#f97316" emissiveIntensity={1.1} />
+              </mesh>
+            </>
+          )}
           {[0, 1, 2, 3].map((step) => (
             <Box
               key={`stair-${step}`}
@@ -838,18 +870,22 @@ export const StoreInteriorDecor3D: React.FC<{
               position={[0, 0.11 + step * 0.22, 0.55 - step * 0.36]}
               castShadow
             >
-              <meshStandardMaterial color={step % 2 === 0 ? '#e2e8f0' : '#cbd5e1'} roughness={0.45} />
+              <meshStandardMaterial color={stairsHighlighted ? '#bbf7d0' : step % 2 === 0 ? '#e2e8f0' : '#cbd5e1'} roughness={0.45} />
             </Box>
           ))}
           <Text
-            position={[0, 1.45, 0]}
-            fontSize={0.22}
-            color="#0284c7"
+            position={[0, stairsHighlighted ? 2.95 : 1.45, 0]}
+            fontSize={stairsHighlighted ? 0.28 : 0.22}
+            color={stairsHighlighted ? '#ea580c' : '#0284c7'}
+            outlineWidth={stairsHighlighted ? 0.03 : 0}
+            outlineColor="#ffffff"
             fontWeight="900"
             anchorX="center"
             anchorY="bottom"
           >
-            {`STAIRS / LIFT (FL ${currentFloor}/${totalFloors})`}
+            {stairsHighlighted && stairsTargetFloor
+              ? `TAKE STAIRS → FLOOR ${stairsTargetFloor}`
+              : `STAIRS / LIFT (FL ${currentFloor}/${totalFloors})`}
           </Text>
         </group>
       )}

@@ -1014,13 +1014,46 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
     return { x: frontX, z: frontZ };
   }, []);
 
-  const routePoints = useMemo(() => {
-    if (optimizedRoute.length === 0) return [];
-    const floorSteps = optimizedRoute.filter(
-      step => (Number(step.product.floor || step.product.rackId?.floor) || 1) === selectedFloor
-    );
-    if (floorSteps.length === 0) return [];
+  const getResolvedRack = useCallback(
+    (product: Product | null | undefined): Rack | undefined => {
+      if (!product) return undefined;
+      if (product.rackId && typeof product.rackId === 'object' && (product.rackId as any).rackName) {
+        return product.rackId as Rack;
+      }
+      const rackIdStr = typeof product.rackId === 'string' ? product.rackId : (product.rackId as any)?._id;
+      return racks.find(r => isRackMatch(rackIdStr, r._id));
+    },
+    [racks]
+  );
 
+  const stairsPos = useMemo(
+    () => ({
+      x: (shopConfig?.width || 30) / 2 - 1.8,
+      z: -(shopConfig?.depth || 20) / 2 + 2.2,
+    }),
+    [shopConfig]
+  );
+
+  const crossFloorProduct = useMemo(() => {
+    if (!foundProduct) return null;
+    const pFloor = Number(foundProduct.floor || getResolvedRack(foundProduct)?.floor) || 1;
+    return pFloor !== selectedFloor ? foundProduct : null;
+  }, [foundProduct, selectedFloor, getResolvedRack]);
+
+  const stairsTargetFloor = useMemo(() => {
+    if (crossFloorProduct) {
+      return Number(crossFloorProduct.floor || getResolvedRack(crossFloorProduct)?.floor) || 1;
+    }
+    const otherStep = optimizedRoute.find(
+      s => (Number(s.product.floor || getResolvedRack(s.product)?.floor) || 1) !== selectedFloor
+    );
+    if (otherStep) {
+      return Number(otherStep.product.floor || getResolvedRack(otherStep.product)?.floor) || 1;
+    }
+    return undefined;
+  }, [crossFloorProduct, optimizedRoute, selectedFloor, getResolvedRack]);
+
+  const routePoints = useMemo(() => {
     const entryDoor =
       currentFloorDoors.find(d => d.doorType === 'entry') ||
       doors.find(d => d.doorType === 'entry') || {
@@ -1038,25 +1071,53 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
     const shopW = shopConfig.width || 30;
     const shopD = shopConfig.depth || 20;
 
-    const waypoints: { x: number; z: number }[] = [
-      { x: entryDoor.positionX, z: entryDoor.positionZ },
-    ];
+    // Cross-floor search mode (no route items yet, user searched product on another floor -> locate Stairs!)
+    if (optimizedRoute.length === 0) {
+      if (!crossFloorProduct) return [];
+      return findAStarAislePath(
+        { x: entryDoor.positionX, z: entryDoor.positionZ },
+        stairsPos,
+        currentFloorRackList,
+        shopW,
+        shopD
+      );
+    }
+
+    const floorSteps = optimizedRoute.filter(
+      step => (Number(step.product.floor || getResolvedRack(step.product)?.floor) || 1) === selectedFloor
+    );
+    const hasOtherFloorItems = optimizedRoute.some(
+      step => (Number(step.product.floor || getResolvedRack(step.product)?.floor) || 1) !== selectedFloor
+    );
+
+    if (floorSteps.length === 0 && !hasOtherFloorItems) return [];
+
+    // On Floor 2, start from Stairs when store is multi-floor and has Floor 2 products, then go directly to Floor 2 Exit Door
+    const startPt =
+      selectedFloor === 2 && availableFloors.length > 1
+        ? stairsPos
+        : { x: entryDoor.positionX, z: entryDoor.positionZ };
+
+    const waypoints: { x: number; z: number }[] = [startPt];
 
     floorSteps.forEach(step => {
-      // Find rack object to get its rotation and front access aisle position
-      let stepRack: Rack | undefined;
-      if (step.product.rackId && typeof step.product.rackId === 'object') {
-        stepRack = step.product.rackId as Rack;
-      } else {
-        stepRack = racks.find(r => r._id === (step.product.rackId as any));
-      }
+      const stepRack = getResolvedRack(step.product);
       const accessPoint = getRackFrontAccessPoint(stepRack);
       waypoints.push(accessPoint);
     });
 
-    waypoints.push({ x: exitDoor.positionX, z: exitDoor.positionZ });
+    if (hasOtherFloorItems && selectedFloor === 1) {
+      waypoints.push(stairsPos);
+    }
 
-    // Build continuous obstacle-avoiding aisle route connecting all waypoints
+    if (floorSteps.length === 0 && hasOtherFloorItems) {
+      // Only items on the other floor -> route directly to Stairs
+      if (waypoints.length === 1) waypoints.push(stairsPos);
+    } else {
+      // Always end at current floor's Exit Door (e.g. Floor 2 Exit Door directly when on Floor 2!)
+      waypoints.push({ x: exitDoor.positionX, z: exitDoor.positionZ });
+    }
+
     const allPts: [number, number, number][] = [];
     for (let i = 0; i < waypoints.length - 1; i++) {
       const segment = findAStarAislePath(
@@ -1067,7 +1128,7 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         shopD
       );
       if (i > 0) {
-        segment.shift(); // avoid duplicate joining point
+        segment.shift();
       }
       allPts.push(...segment);
     }
@@ -1075,34 +1136,20 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
     return allPts;
   }, [
     optimizedRoute,
+    crossFloorProduct,
     doors,
     currentFloorDoors,
     selectedFloor,
+    availableFloors.length,
     shopConfig,
     racks,
+    stairsPos,
     findAStarAislePath,
+    getResolvedRack,
     getRackFrontAccessPoint,
   ]);
 
-  const getResolvedRack = useCallback(
-    (product: Product | null | undefined): Rack | undefined => {
-      if (!product) return undefined;
-      if (product.rackId && typeof product.rackId === 'object' && (product.rackId as any).rackName) {
-        return product.rackId as Rack;
-      }
-      const rackIdStr = typeof product.rackId === 'string' ? product.rackId : (product.rackId as any)?._id;
-      return racks.find(r => isRackMatch(rackIdStr, r._id));
-    },
-    [racks]
-  );
-
   const routeStopLabels = useMemo(() => {
-    if (optimizedRoute.length === 0) return [];
-    const floorSteps = optimizedRoute.filter(
-      step => (Number(step.product.floor || step.product.rackId?.floor) || 1) === selectedFloor
-    );
-    if (floorSteps.length === 0) return [];
-
     const entryDoor =
       currentFloorDoors.find(d => d.doorType === 'entry') ||
       doors.find(d => d.doorType === 'entry') || {
@@ -1116,29 +1163,99 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         positionZ: -(shopConfig.depth || 20) / 2,
       };
 
-    return [
-      {
-        label: 'START',
-        kind: 'entry' as const,
-        position: [entryDoor.positionX, 0.12, entryDoor.positionZ] as [number, number, number],
-      },
-      ...floorSteps.map((s, idx) => {
-        const stepRack = getResolvedRack(s.product);
-        const accessPoint = getRackFrontAccessPoint(stepRack);
-        const letter = String.fromCharCode(65 + idx);
-        return {
-          label: `Stop ${letter}`,
+    if (optimizedRoute.length === 0) {
+      if (!crossFloorProduct) return [];
+      const targetFl = Number(crossFloorProduct.floor || getResolvedRack(crossFloorProduct)?.floor) || 2;
+      return [
+        {
+          label: 'START',
+          kind: 'entry' as const,
+          position: [entryDoor.positionX, 0.12, entryDoor.positionZ] as [number, number, number],
+        },
+        {
+          label: `STAIRS → FL ${targetFl}`,
           kind: 'stop' as const,
-          position: [accessPoint.x, 0.12, accessPoint.z] as [number, number, number],
-        };
-      }),
-      {
-        label: 'EXIT',
-        kind: 'exit' as const,
-        position: [exitDoor.positionX, 0.12, exitDoor.positionZ] as [number, number, number],
-      },
-    ];
-  }, [optimizedRoute, selectedFloor, currentFloorDoors, doors, shopConfig.depth, getResolvedRack, getRackFrontAccessPoint]);
+          position: [stairsPos.x, 0.12, stairsPos.z] as [number, number, number],
+        },
+      ];
+    }
+
+    const floorSteps = optimizedRoute.filter(
+      step => (Number(step.product.floor || getResolvedRack(step.product)?.floor) || 1) === selectedFloor
+    );
+    const hasOtherFloorItems = optimizedRoute.some(
+      step => (Number(step.product.floor || getResolvedRack(step.product)?.floor) || 1) !== selectedFloor
+    );
+    if (floorSteps.length === 0 && !hasOtherFloorItems) return [];
+
+    const startLabel =
+      selectedFloor === 2 && availableFloors.length > 1
+        ? {
+            label: 'STAIRS (FL 2)',
+            kind: 'entry' as const,
+            position: [stairsPos.x, 0.12, stairsPos.z] as [number, number, number],
+          }
+        : {
+            label: 'START',
+            kind: 'entry' as const,
+            position: [entryDoor.positionX, 0.12, entryDoor.positionZ] as [number, number, number],
+          };
+
+    const stopPins = floorSteps.map((s, idx) => {
+      const stepRack = getResolvedRack(s.product);
+      const accessPoint = getRackFrontAccessPoint(stepRack);
+      const letter = String.fromCharCode(65 + idx);
+      return {
+        label: `Stop ${letter}`,
+        kind: 'stop' as const,
+        position: [accessPoint.x, 0.12, accessPoint.z] as [number, number, number],
+      };
+    });
+
+    const transitionPins =
+      hasOtherFloorItems && selectedFloor === 1
+        ? [
+            {
+              label: 'STAIRS → FL 2',
+              kind: 'stop' as const,
+              position: [stairsPos.x, 0.12, stairsPos.z] as [number, number, number],
+            },
+          ]
+        : floorSteps.length === 0 && hasOtherFloorItems
+        ? [
+            {
+              label: `STAIRS → FL ${stairsTargetFloor || 1}`,
+              kind: 'stop' as const,
+              position: [stairsPos.x, 0.12, stairsPos.z] as [number, number, number],
+            },
+          ]
+        : [];
+
+    const endPin =
+      floorSteps.length === 0 && hasOtherFloorItems
+        ? []
+        : [
+            {
+              label: selectedFloor === 2 ? 'EXIT (FL 2)' : 'EXIT',
+              kind: 'exit' as const,
+              position: [exitDoor.positionX, 0.12, exitDoor.positionZ] as [number, number, number],
+            },
+          ];
+
+    return [startLabel, ...stopPins, ...transitionPins, ...endPin];
+  }, [
+    optimizedRoute,
+    crossFloorProduct,
+    selectedFloor,
+    availableFloors.length,
+    currentFloorDoors,
+    doors,
+    shopConfig.depth,
+    stairsPos,
+    stairsTargetFloor,
+    getResolvedRack,
+    getRackFrontAccessPoint,
+  ]);
 
   const totalRouteDistance = useMemo(() => {
     if (routePoints.length < 2) return 0;
@@ -1308,27 +1425,33 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
     await loadShopData(shopName);
   };
 
-  const handleProductClick = (product: Product) => {
-    const prodFloor = Number(product.floor || product.rackId?.floor) || 1;
+  const focusOnProductOrStairs = (product: Product) => {
+    const resolvedRack = getResolvedRack(product);
+    const prodFloor = Number(product.floor || resolvedRack?.floor) || 1;
     if (prodFloor !== selectedFloor) {
-      setSelectedFloor(prodFloor);
+      // Locate Stairs on the current floor & open right-side Floor 2 route guide
+      if (orbitControlsRef.current) {
+        orbitControlsRef.current.target.set(stairsPos.x, 1.2, stairsPos.z);
+        orbitControlsRef.current.update();
+      }
+      setShowShoppingListPanel(true);
       toast({
-        title: `🏢 Switched to Floor ${prodFloor}`,
-        description: `${product.productName} is located on Floor ${prodFloor} (${product.rackId?.rackName || 'Rack'})`
+        title: `🪜 Take Stairs to Floor ${prodFloor}`,
+        description: `${product.productName} is on Floor ${prodFloor} (${resolvedRack?.rackName || 'Rack'}). Follow the route to Stairs!`,
       });
+    } else if (resolvedRack && orbitControlsRef.current) {
+      orbitControlsRef.current.target.set(resolvedRack.positionX, 1.2, resolvedRack.positionZ);
+      orbitControlsRef.current.update();
     }
+  };
+
+  const handleProductClick = (product: Product) => {
     setSelectedProduct(product);
     setFoundProduct(product);
     setClickedProductId(product._id);
     setShowArrow(true);
     fetchSuggestionsForProduct(product, false);
-
-    const targetRackId = product.rackId?._id || product.rackId;
-    const targetRack = racks.find(r => isRackMatch(targetRackId, r._id));
-    if (targetRack && orbitControlsRef.current) {
-      orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
-      orbitControlsRef.current.update();
-    }
+    focusOnProductOrStairs(product);
   };
 
   const handleSearch = async () => {
@@ -1358,23 +1481,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
       setShowArrow(true);
       setFilteredProducts([]);
       setShowAllProducts(false);
-
-      const prodFloor = Number(localMatch.floor || localMatch.rackId?.floor) || 1;
-      if (prodFloor !== selectedFloor) {
-        setSelectedFloor(prodFloor);
-        toast({
-          title: `🏢 Switched to Floor ${prodFloor}`,
-          description: `${localMatch.productName} is located on Floor ${prodFloor} (${localMatch.rackId?.rackName || 'Rack'})`
-        });
-      }
       fetchSuggestionsForProduct(localMatch, true);
-
-      const targetRackId = localMatch.rackId?._id || localMatch.rackId;
-      const targetRack = racks.find(r => isRackMatch(targetRackId, r._id));
-      if (targetRack && orbitControlsRef.current) {
-        orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
-        orbitControlsRef.current.update();
-      }
+      focusOnProductOrStairs(localMatch);
       return;
     }
 
@@ -1391,23 +1499,8 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
         setShowArrow(true);
         setFilteredProducts([]);
         setShowAllProducts(false);
-
-        const prodFloor = Number(prod.floor || prod.rackId?.floor) || 1;
-        if (prodFloor !== selectedFloor) {
-          setSelectedFloor(prodFloor);
-          toast({
-            title: `🏢 Switched to Floor ${prodFloor}`,
-            description: `${prod.productName} is located on Floor ${prodFloor} (${prod.rackId?.rackName || 'Rack'})`
-          });
-        }
         fetchSuggestionsForProduct(prod, true);
-
-        const targetRackId = prod.rackId?._id || prod.rackId;
-        const targetRack = racks.find(r => isRackMatch(targetRackId, r._id));
-        if (targetRack && orbitControlsRef.current) {
-          orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
-          orbitControlsRef.current.update();
-        }
+        focusOnProductOrStairs(prod);
       } else {
         setFoundProduct(null);
         setNotFound(true);
@@ -1790,9 +1883,38 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
           {foundProduct && showArrow && (
             <motion.div
               initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
-              className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-5 sm:py-3 bg-emerald-500 text-white rounded-xl sm:rounded-2xl shadow-sm shadow-emerald-500/30 text-xs sm:text-sm font-bold max-w-[90vw]"
+              className={`absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-5 sm:py-3 text-white rounded-xl sm:rounded-2xl shadow-sm text-xs sm:text-sm font-bold max-w-[92vw] ${
+                crossFloorProduct ? 'bg-sky-600 shadow-sky-500/30' : 'bg-emerald-500 shadow-emerald-500/30'
+              }`}
             >
-              <MapPin size={16} /> Found in <span className="font-black italic">{getResolvedRack(foundProduct)?.rackName || 'Rack'}</span> (Fl {foundProduct.floor || getResolvedRack(foundProduct)?.floor || 1} • Shelf {foundProduct.shelfNumber || 1} • Col {foundProduct.columnNumber || 1})
+              <MapPin size={16} className="shrink-0" />
+              {crossFloorProduct ? (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span>
+                    Take Stairs → <span className="font-black">Floor {stairsTargetFloor}</span> ({getResolvedRack(crossFloorProduct)?.rackName || 'Rack'})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (stairsTargetFloor) {
+                        setSelectedFloor(stairsTargetFloor);
+                        const r = getResolvedRack(crossFloorProduct);
+                        if (r && orbitControlsRef.current) {
+                          orbitControlsRef.current.target.set(r.positionX, 1.2, r.positionZ);
+                          orbitControlsRef.current.update();
+                        }
+                      }
+                    }}
+                    className="px-2 py-0.5 rounded-lg bg-white text-sky-700 text-[10px] font-black uppercase tracking-wider hover:bg-sky-50 active:scale-95"
+                  >
+                    Go to Fl {stairsTargetFloor} →
+                  </button>
+                </div>
+              ) : (
+                <span className="truncate">
+                  Found in <span className="font-black italic">{getResolvedRack(foundProduct)?.rackName || 'Rack'}</span> (Fl {foundProduct.floor || getResolvedRack(foundProduct)?.floor || 1} • Shelf {foundProduct.shelfNumber || 1} • Col {foundProduct.columnNumber || 1})
+                </span>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -2022,6 +2144,20 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
               shopName={shopName || 'SOHO'}
               totalFloors={availableFloors.length}
               currentFloor={selectedFloor}
+              stairsHighlighted={Boolean(stairsTargetFloor)}
+              stairsTargetFloor={stairsTargetFloor}
+              onStairsClick={() => {
+                if (stairsTargetFloor) {
+                  setSelectedFloor(stairsTargetFloor);
+                  if (crossFloorProduct) {
+                    const targetRack = getResolvedRack(crossFloorProduct);
+                    if (targetRack && orbitControlsRef.current) {
+                      orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
+                      orbitControlsRef.current.update();
+                    }
+                  }
+                }
+              }}
               exitPosition={
                 (() => {
                   const ex = currentFloorDoors.find(d => d.doorType === 'exit') || doors.find(d => d.doorType === 'exit');
@@ -2599,102 +2735,168 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                     🚪
                   </div>
                   <div className="flex-1">
-                    <p className="text-xs font-black uppercase tracking-wider">Start: Entry Gate</p>
+                    <p className="text-xs font-black uppercase tracking-wider">Start: Entry Gate (Fl {selectedFloor})</p>
                     <p className="text-[9px] font-bold text-emerald-600">Enter store floor</p>
                   </div>
                 </div>
+
+                {/* Cross-floor searched product guide (when shoppingList is empty and product is on another floor) */}
+                {optimizedRoute.length === 0 && crossFloorProduct && (
+                  <>
+                    <div
+                      onClick={() => {
+                        if (stairsTargetFloor) {
+                          setSelectedFloor(stairsTargetFloor);
+                          const r = getResolvedRack(crossFloorProduct);
+                          if (r && orbitControlsRef.current) {
+                            orbitControlsRef.current.target.set(r.positionX, 1.2, r.positionZ);
+                            orbitControlsRef.current.update();
+                          }
+                        }
+                      }}
+                      className="flex items-center gap-3 p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 cursor-pointer hover:bg-sky-100 transition-colors"
+                    >
+                      <div className="h-7 w-7 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0 font-black text-xs">
+                        🪜
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-black uppercase tracking-wider">Go to Stairs → Floor {stairsTargetFloor}</p>
+                        <p className="text-[9px] font-bold text-sky-700">Tap to switch 3D view to Floor {stairsTargetFloor}</p>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+                      <p className="text-[9px] font-black uppercase tracking-widest text-amber-700">
+                        Floor {stairsTargetFloor} Route (From Stairs → Product → Exit)
+                      </p>
+                      <div className="flex items-center gap-2 p-2 rounded-lg bg-white border border-amber-100">
+                        <span className="h-5 w-5 rounded-full bg-sky-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                          A
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-black text-slate-900 truncate">{crossFloorProduct.productName}</p>
+                          <p className="text-[10px] font-bold text-slate-500 truncate">
+                            From Stairs • Fl {stairsTargetFloor} • {getResolvedRack(crossFloorProduct)?.rackName || 'Rack'} • Shelf {crossFloorProduct.shelfNumber || 1} • Col {crossFloorProduct.columnNumber || 1}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="text-[10px] font-bold text-rose-600 pl-1">
+                        🏁 Then proceed to {stairsTargetFloor === 2 ? 'Floor 1 Exit Door (via Stairs) or Floor 2 Exit' : 'Floor 1 Exit Door'}
+                      </p>
+                    </div>
+                  </>
+                )}
 
                 {/* Optimized item stops */}
                 {optimizedRoute.map((step, idx) => {
                   const isCompleted = completedItemIds.has(step.product._id);
                   const isCurrentTarget = idx === activeRouteStepIndex && !isCompleted;
+                  const stepFloor = Number(step.product.floor || getResolvedRack(step.product)?.floor) || 1;
+                  const prevFloor =
+                    idx > 0
+                      ? Number(optimizedRoute[idx - 1].product.floor || getResolvedRack(optimizedRoute[idx - 1].product)?.floor) || 1
+                      : selectedFloor;
+                  const showStairsTransition = stepFloor !== prevFloor;
 
                   return (
-                    <div
-                      key={`route-step-${step.product._id}`}
-                      className={`flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl border transition-all cursor-pointer ${
-                        isCompleted
-                          ? 'bg-slate-50 border-slate-200 opacity-60'
-                          : isCurrentTarget
-                          ? 'bg-orange-50 border-orange-200 shadow-sm ring-2 ring-orange-400/30'
-                          : 'bg-white border-slate-100 hover:bg-slate-50'
-                      }`}
-                      onClick={() => {
-                        setActiveRouteStepIndex(idx);
-                        setFoundProduct(step.product);
-                        setSelectedProduct(step.product);
-                        setClickedProductId(step.product._id);
-                        setShowArrow(true);
-                        const stepFloor = Number(step.product.floor || step.product.rackId?.floor) || 1;
-                        if (stepFloor !== selectedFloor) {
-                          setSelectedFloor(stepFloor);
-                          toast({
-                            title: `🏢 Switched to Floor ${stepFloor}`,
-                            description: `${step.product.productName} is on Floor ${stepFloor}`
-                          });
-                        }
-                        const targetRackId = step.product.rackId?._id || step.product.rackId;
-                        const targetRack = racks.find(r => isRackMatch(targetRackId, r._id));
-                        if (targetRack && orbitControlsRef.current) {
-                          orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
-                          orbitControlsRef.current.update();
-                        }
-                      }}
-                    >
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleItemCompleted(step.product._id);
-                        }}
-                        className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 transition-all ${
-                          isCompleted ? 'bg-emerald-500 text-white' : 'border-2 border-slate-300 hover:border-orange-500'
-                        }`}
-                      >
-                        {isCompleted && <Check size={14} strokeWidth={3} />}
-                      </button>
-
-                      {step.product.imageUrl || step.product.image ? (
-                        <img
-                          src={step.product.imageUrl || step.product.image}
-                          alt={step.product.productName}
-                          className="h-9 w-9 rounded-lg object-cover shrink-0 border border-slate-100 bg-white"
-                        />
-                      ) : (
-                        <div className="h-9 w-9 rounded-lg bg-slate-50 flex items-center justify-center shrink-0 border border-slate-100">
-                          <Package size={14} className="text-slate-400" />
+                    <React.Fragment key={`route-step-${step.product._id}`}>
+                      {showStairsTransition && (
+                        <div
+                          onClick={() => setSelectedFloor(stepFloor)}
+                          className="flex items-center gap-3 p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 cursor-pointer hover:bg-sky-100 transition-colors"
+                        >
+                          <div className="h-7 w-7 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0 font-black text-xs">
+                            🪜
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-black uppercase tracking-wider">Take Stairs → Floor {stepFloor}</p>
+                            <p className="text-[9px] font-bold text-sky-700">From Stairs to {getResolvedRack(step.product)?.rackName || step.rackName}</p>
+                          </div>
                         </div>
                       )}
+                      <div
+                        className={`flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl border transition-all cursor-pointer ${
+                          isCompleted
+                            ? 'bg-slate-50 border-slate-200 opacity-60'
+                            : isCurrentTarget
+                            ? 'bg-orange-50 border-orange-200 shadow-sm ring-2 ring-orange-400/30'
+                            : 'bg-white border-slate-100 hover:bg-slate-50'
+                        }`}
+                        onClick={() => {
+                          setActiveRouteStepIndex(idx);
+                          setFoundProduct(step.product);
+                          setSelectedProduct(step.product);
+                          setClickedProductId(step.product._id);
+                          setShowArrow(true);
+                          if (stepFloor !== selectedFloor) {
+                            setSelectedFloor(stepFloor);
+                            toast({
+                              title: `🏢 Switched to Floor ${stepFloor}`,
+                              description: `${step.product.productName} is on Floor ${stepFloor}`
+                            });
+                          }
+                          const targetRack = getResolvedRack(step.product);
+                          if (targetRack && orbitControlsRef.current) {
+                            orbitControlsRef.current.target.set(targetRack.positionX, 1.2, targetRack.positionZ);
+                            orbitControlsRef.current.update();
+                          }
+                        }}
+                      >
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleItemCompleted(step.product._id);
+                          }}
+                          className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 transition-all ${
+                            isCompleted ? 'bg-emerald-500 text-white' : 'border-2 border-slate-300 hover:border-orange-500'
+                          }`}
+                        >
+                          {isCompleted && <Check size={14} strokeWidth={3} />}
+                        </button>
 
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className={`h-5 w-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
-                            isCompleted
-                              ? 'bg-emerald-500 text-white'
-                              : isCurrentTarget
-                              ? 'bg-orange-500 text-white'
-                              : 'bg-sky-600 text-white'
-                          }`}>
-                            {String.fromCharCode(65 + idx)}
-                          </span>
-                          <p className={`text-xs font-black truncate ${isCompleted ? 'line-through text-slate-400' : 'text-slate-900'}`}>
-                            {step.product.productName}
+                        {step.product.imageUrl || step.product.image ? (
+                          <img
+                            src={step.product.imageUrl || step.product.image}
+                            alt={step.product.productName}
+                            className="h-9 w-9 rounded-lg object-cover shrink-0 border border-slate-100 bg-white"
+                          />
+                        ) : (
+                          <div className="h-9 w-9 rounded-lg bg-slate-50 flex items-center justify-center shrink-0 border border-slate-100">
+                            <Package size={14} className="text-slate-400" />
+                          </div>
+                        )}
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`h-5 w-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
+                              isCompleted
+                                ? 'bg-emerald-500 text-white'
+                                : isCurrentTarget
+                                ? 'bg-orange-500 text-white'
+                                : 'bg-sky-600 text-white'
+                            }`}>
+                              {String.fromCharCode(65 + idx)}
+                            </span>
+                            <p className={`text-xs font-black truncate ${isCompleted ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                              {step.product.productName}
+                            </p>
+                          </div>
+                          <p className="text-[10px] font-bold text-slate-500 mt-0.5 truncate pl-6">
+                            Fl {stepFloor} • {getResolvedRack(step.product)?.rackName || step.rackName} • Shelf {step.product.shelfNumber || 1} • Col {step.product.columnNumber || 1}
                           </p>
                         </div>
-                        <p className="text-[10px] font-bold text-slate-500 mt-0.5 truncate pl-6">
-                          Fl {step.product.floor || getResolvedRack(step.product)?.floor || 1} • {getResolvedRack(step.product)?.rackName || step.rackName} • Shelf {step.product.shelfNumber || 1} • Col {step.product.columnNumber || 1}
-                        </p>
-                      </div>
 
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          removeFromShoppingList(step.product._id);
-                        }}
-                        className="p-1 text-slate-300 hover:text-rose-500 shrink-0"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeFromShoppingList(step.product._id);
+                          }}
+                          className="p-1 text-slate-300 hover:text-rose-500 shrink-0"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </React.Fragment>
                   );
                 })}
 
@@ -2704,8 +2906,12 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
                     🏁
                   </div>
                   <div className="flex-1">
-                    <p className="text-xs font-black uppercase tracking-wider">Finish: Exit Gate</p>
-                    <p className="text-[9px] font-bold text-rose-600">Proceed to checkout counter</p>
+                    <p className="text-xs font-black uppercase tracking-wider">
+                      Finish: {selectedFloor === 2 ? 'Floor 2 Exit Gate' : 'Floor 1 Exit Gate'}
+                    </p>
+                    <p className="text-[9px] font-bold text-rose-600">
+                      {selectedFloor === 2 ? 'Direct exit on Floor 2 (or Stairs to Floor 1)' : 'Proceed to checkout counter'}
+                    </p>
                   </div>
                 </div>
               </div>
