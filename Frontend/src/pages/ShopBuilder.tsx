@@ -112,7 +112,7 @@ const RotationDial = ({ value, onChange, color = '#8b5cf6' }: any) => {
   );
 };
 
-const Rack3D = ({ rack, products = [], isPreview = false }: any) => {
+const Rack3D = ({ rack, products = [], isPreview = false, isSelected = false, onSelect }: any) => {
   const width = rack.width || 2;
   const height = rack.height || 3;
   const depth = 0.4;
@@ -122,12 +122,27 @@ const Rack3D = ({ rack, products = [], isPreview = false }: any) => {
   const columnWidth = width / columns;
 
   const getColor = () => {
-    if (isPreview) return '#f59e0b';
+    if (isPreview || isSelected) return '#f59e0b';
     return rack.color || '#4f46e5';
   };
 
   return (
-    <group position={[rack.positionX, rack.positionY || 0, rack.positionZ]} rotation={[0, (rack.rotation || 0) * Math.PI / 180, 0]}>
+    <group
+      position={[rack.positionX, rack.positionY || 0, rack.positionZ]}
+      rotation={[0, (rack.rotation || 0) * Math.PI / 180, 0]}
+      onClick={(e) => {
+        if (onSelect) {
+          e.stopPropagation();
+          onSelect(rack);
+        }
+      }}
+    >
+      {(isPreview || isSelected) && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -height / 2 + 0.03, 0]}>
+          <ringGeometry args={[Math.max(width, 2) * 0.55, Math.max(width, 2) * 0.63, 32]} />
+          <meshBasicMaterial color="#06b6d4" transparent opacity={0.85} side={THREE.DoubleSide} />
+        </mesh>
+      )}
       <AttractiveRackFrame3D
         width={width}
         height={height}
@@ -135,6 +150,7 @@ const Rack3D = ({ rack, products = [], isPreview = false }: any) => {
         shelves={shelves}
         rackName={rack.rackName || 'PREVIEW'}
         color={getColor()}
+        isHighlighted={isPreview || isSelected}
       />
 
       {!isPreview && products.map((product: any, index: number) => {
@@ -180,8 +196,10 @@ const ShopBuilder = () => {
   const [shopDimensions, setShopDimensions] = useState({ width: 30, depth: 30, totalFloors: 1 });
   const [doors, setDoors] = useState<any[]>([]);
   const [showDoorForm, setShowDoorForm] = useState(false);
+  const [editingDoor, setEditingDoor] = useState<any>(null);
   const [doorFormData, setDoorFormData] = useState({ doorType: 'entry', positionX: 0, positionZ: 0, rotation: 0, width: 1.5, height: 2.5, floor: 1 });
   const [showQRModal, setShowQRModal] = useState(false);
+  const orbitRef = useRef<any>(null);
 
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
@@ -277,6 +295,16 @@ const ShopBuilder = () => {
     }
   };
 
+  const focusCameraOn = (targetX: number, targetZ: number, camPos?: [number, number, number]) => {
+    if (orbitRef.current) {
+      orbitRef.current.target.set(targetX, 1.0, targetZ);
+      if (camPos && orbitRef.current.object) {
+        orbitRef.current.object.position.set(camPos[0], camPos[1], camPos[2]);
+      }
+      orbitRef.current.update();
+    }
+  };
+
   const handleAddDoor = async (e: any) => {
     e.preventDefault();
     try {
@@ -284,13 +312,20 @@ const ShopBuilder = () => {
         ...doorFormData,
         floor: Number(doorFormData.floor) || currentFloor || 1
       };
-      const { data } = await api.post('/doors', payload);
-      setDoors([...doors, data]);
+      if (editingDoor) {
+        const { data } = await api.put(`/doors/${editingDoor._id}`, payload);
+        setDoors(doors.map(d => d._id === editingDoor._id ? data : d));
+        toast({ title: "✓ Door Updated successfully", description: `${payload.doorType.toUpperCase()} door updated on Floor ${payload.floor}.` });
+      } else {
+        const { data } = await api.post('/doors', payload);
+        setDoors([...doors, data]);
+        toast({ title: "✓ Door Created successfully", description: `${doorFormData.doorType.toUpperCase()} door added on Floor ${payload.floor}.` });
+      }
       setShowDoorForm(false);
-      toast({ title: "✓ Door Created successfully", description: `${doorFormData.doorType.toUpperCase()} door added on Floor ${payload.floor}.` });
+      setEditingDoor(null);
     } catch (err: any) {
-      const msg = err.response?.data?.details || err.response?.data?.message || err.message || "Failed to add door";
-      toast({ variant: "destructive", title: "Door Creation Error", description: msg });
+      const msg = err.response?.data?.details || err.response?.data?.message || err.message || "Failed to save door";
+      toast({ variant: "destructive", title: "Door Save Error", description: msg });
     }
   };
 
@@ -298,6 +333,10 @@ const ShopBuilder = () => {
     try {
       await api.delete(`/racks/${id}`);
       setRacks(racks.filter(r => r._id !== id));
+      if (editingRack?._id === id) {
+        setEditingRack(null);
+        setShowForm(false);
+      }
       toast({ variant: "success", title: "Unit Removed" });
     } catch { toast({ variant: "destructive", title: "Error" }); }
   };
@@ -306,14 +345,42 @@ const ShopBuilder = () => {
     try {
       await api.delete(`/doors/${id}`);
       setDoors(doors.filter(d => d._id !== id));
+      if (editingDoor?._id === id) {
+        setEditingDoor(null);
+        setShowDoorForm(false);
+      }
       toast({ variant: "success", title: "Portal Removed" });
     } catch { toast({ variant: "destructive", title: "Error" }); }
   };
 
   const handleEdit = (rack: any) => {
+    const rackFloor = Number(rack.floor) || 1;
+    if (rackFloor !== currentFloor) setCurrentFloor(rackFloor);
+    setEditingDoor(null);
+    setShowDoorForm(false);
     setEditingRack(rack);
-    setFormData({ ...rack, floor: Number(rack.floor) || 1 });
+    setFormData({ ...rack, floor: rackFloor });
     setShowForm(true);
+    focusCameraOn(rack.positionX || 0, rack.positionZ || 0);
+  };
+
+  const handleEditDoor = (door: any) => {
+    const doorFloor = Number(door.floor) || 1;
+    if (doorFloor !== currentFloor) setCurrentFloor(doorFloor);
+    setEditingRack(null);
+    setShowForm(false);
+    setEditingDoor(door);
+    setDoorFormData({
+      doorType: door.doorType || 'entry',
+      positionX: door.positionX || 0,
+      positionZ: door.positionZ || 0,
+      rotation: door.rotation || 0,
+      width: door.width || 1.5,
+      height: door.height || 2.5,
+      floor: doorFloor,
+    });
+    setShowDoorForm(true);
+    focusCameraOn(door.positionX || 0, door.positionZ || 0);
   };
 
   // Remove full-screen loading as per user request
@@ -431,29 +498,104 @@ const ShopBuilder = () => {
                <StoreDimensionsOverlay3D width={shopDimensions.width} depth={shopDimensions.depth} floor={currentFloor} />
                <AxisArrows />
 
-               {currentFloorDoors.map((door: any) => (
-                  <group key={door._id} position={[door.positionX, 1.25, door.positionZ]} rotation={[0, (door.rotation || 0) * Math.PI/180, 0]}>
-                    <Box args={[1.5, 2.5, 0.1]}><meshStandardMaterial color={door.doorType==='entry'?'#10b981':'#f43f5e'} transparent opacity={0.6} /></Box>
-                    <Text position={[0, 1.5, 0]} fontSize={0.3} color="#1e293b" fontWeight="bold">{door.doorType.toUpperCase()}</Text>
-                  </group>
-               ))}
+               {currentFloorDoors.map((door: any) => {
+                  const isDoorSelected = editingDoor?._id === door._id;
+                  if (isDoorSelected && showDoorForm) return null;
+                  const dw = door.width || 1.5;
+                  const dh = door.height || 2.5;
+                  return (
+                    <group
+                      key={door._id}
+                      position={[door.positionX, dh / 2, door.positionZ]}
+                      rotation={[0, (door.rotation || 0) * Math.PI / 180, 0]}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEditDoor(door);
+                      }}
+                    >
+                      <Box args={[dw, dh, 0.14]}>
+                        <meshStandardMaterial
+                          color={door.doorType === 'entry' ? '#10b981' : '#f43f5e'}
+                          transparent
+                          opacity={0.7}
+                        />
+                      </Box>
+                      <Text position={[0, dh / 2 + 0.3, 0]} fontSize={0.3} color="#1e293b" fontWeight="bold">
+                        {door.doorType.toUpperCase()}
+                      </Text>
+                    </group>
+                  );
+               })}
 
                {currentFloorRacks.map((rack) => (
-                  editingRack?._id === rack._id ? null : <Rack3D key={rack._id} rack={rack} products={rackProducts[rack._id] || []} />
+                  editingRack?._id === rack._id && showForm ? null : (
+                    <Rack3D
+                      key={rack._id}
+                      rack={rack}
+                      products={rackProducts[rack._id] || []}
+                      isSelected={editingRack?._id === rack._id}
+                      onSelect={handleEdit}
+                    />
+                  )
                ))}
 
-               {showForm && <Rack3D key="preview" rack={formData} isPreview />}
+               {showForm && <Rack3D key="preview" rack={formData} isPreview isSelected />}
                {showDoorForm && (
-                  <group position={[doorFormData.positionX, 1.25, doorFormData.positionZ]} rotation={[0, (doorFormData.rotation || 0) * Math.PI/180, 0]}>
-                    <Box args={[1.5, 2.5, 0.1]}><meshStandardMaterial color="#f59e0b" transparent opacity={0.4} wireframe /></Box>
+                  <group
+                    position={[doorFormData.positionX, (doorFormData.height || 2.5) / 2, doorFormData.positionZ]}
+                    rotation={[0, (doorFormData.rotation || 0) * Math.PI / 180, 0]}
+                  >
+                    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -(doorFormData.height || 2.5) / 2 + 0.04, 0]}>
+                      <ringGeometry args={[0.9, 1.15, 28]} />
+                      <meshBasicMaterial color="#06b6d4" transparent opacity={0.95} side={THREE.DoubleSide} />
+                    </mesh>
+                    <Box args={[doorFormData.width || 1.5, doorFormData.height || 2.5, 0.16]}>
+                      <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.45} transparent opacity={0.65} />
+                    </Box>
+                    <Text position={[0, (doorFormData.height || 2.5) / 2 + 0.35, 0]} fontSize={0.32} color="#0284c7" fontWeight="900">
+                      {`SELECTED ${doorFormData.doorType.toUpperCase()}`}
+                    </Text>
                   </group>
                )}
 
-               <OrbitControls makeDefault minDistance={5} maxDistance={60} maxPolarAngle={Math.PI/2.1} />
+               <OrbitControls
+                 ref={orbitRef}
+                 makeDefault
+                 enableDamping
+                 dampingFactor={0.08}
+                 enablePan
+                 screenSpacePanning
+                 zoomToCursor
+                 minDistance={3}
+                 maxDistance={70}
+                 maxPolarAngle={Math.PI / 2.05}
+               />
                <Environment preset="city" />
                <ContactShadows resolution={1024} scale={40} blur={2} opacity={0.1} far={10} color="#000000" />
             </Suspense>
           </Canvas>
+
+          {/* Corner & Center Quick Camera Presets (so corners are always easy to zoom/inspect) */}
+          <div className="absolute bottom-3 right-3 sm:bottom-6 sm:right-6 z-10 flex flex-wrap gap-1 bg-white/95 backdrop-blur-md p-1.5 rounded-2xl shadow-md border border-slate-200 max-w-[92%]">
+             {[
+               { label: 'Center', tx: 0, tz: 0, cam: [18, 18, 18] as [number, number, number] },
+               { label: '↖ Back-L', tx: -shopDimensions.width * 0.35, tz: -shopDimensions.depth * 0.35, cam: [-shopDimensions.width * 0.55, 11, -shopDimensions.depth * 0.55] as [number, number, number] },
+               { label: '↗ Back-R', tx: shopDimensions.width * 0.35, tz: -shopDimensions.depth * 0.35, cam: [shopDimensions.width * 0.55, 11, -shopDimensions.depth * 0.55] as [number, number, number] },
+               { label: '↙ Front-L', tx: -shopDimensions.width * 0.35, tz: shopDimensions.depth * 0.35, cam: [-shopDimensions.width * 0.55, 11, shopDimensions.depth * 0.55] as [number, number, number] },
+               { label: '↘ Front-R', tx: shopDimensions.width * 0.35, tz: shopDimensions.depth * 0.35, cam: [shopDimensions.width * 0.55, 11, shopDimensions.depth * 0.55] as [number, number, number] },
+               { label: 'Top', tx: 0, tz: 0, cam: [0, Math.max(shopDimensions.width, shopDimensions.depth) * 0.95, 0.1] as [number, number, number] },
+             ].map((preset) => (
+               <button
+                 key={preset.label}
+                 type="button"
+                 onClick={() => focusCameraOn(preset.tx, preset.tz, preset.cam)}
+                 className="px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider text-slate-600 hover:text-violet hover:bg-violet/10 transition-colors"
+                 title={`Jump camera to ${preset.label}`}
+               >
+                 {preset.label}
+               </button>
+             ))}
+          </div>
 
           <div className="absolute bottom-8 left-8 z-10 glass-card p-3 hidden xl:flex gap-4 text-[9px] font-black uppercase tracking-widest text-slate-400">
              <span className="flex items-center gap-1.5"><div className="h-2 w-2 rounded-sm bg-[#ef4444]" /> X-AXIS</span>
@@ -508,65 +650,59 @@ const ShopBuilder = () => {
                          <div className="h-9 w-9 bg-emerald/10 text-emerald rounded-xl flex items-center justify-center"><Move size={18} strokeWidth={3} /></div>
                          <h3 className="font-heading text-sm font-black uppercase italic">Doors</h3>
                       </div>
-                      <button onClick={() => setShowDoorForm(!showDoorForm)} className="h-8 w-8 rounded-lg bg-emerald text-white flex items-center justify-center shadow-sm">{showDoorForm ? <X size={16} /> : <Plus size={16} />}</button>
+                      <button
+                        onClick={() => {
+                          setEditingDoor(null);
+                          setDoorFormData({ doorType: 'entry', positionX: 0, positionZ: 0, rotation: 0, width: 1.5, height: 2.5, floor: currentFloor });
+                          setShowDoorForm(true);
+                        }}
+                        className="h-8 w-8 rounded-lg bg-emerald text-white flex items-center justify-center shadow-sm hover:opacity-90 transition-all"
+                        title="Add Door"
+                      >
+                        <Plus size={16} />
+                      </button>
                    </div>
-                   {showDoorForm && (
-                      <form onSubmit={handleAddDoor} className="bg-slate-50 p-5 rounded-2xl border border-slate-100 mb-4 space-y-4">
-                         <div className="flex gap-2">
-                             <Button type="button" onClick={() => setDoorFormData({...doorFormData, doorType: 'entry'})} variant={doorFormData.doorType === 'entry' ? 'default' : 'outline'} className="flex-1 h-8 text-[9px] bg-emerald">ENTRY</Button>
-                             <Button type="button" onClick={() => setDoorFormData({...doorFormData, doorType: 'exit'})} variant={doorFormData.doorType === 'exit' ? 'default' : 'outline'} className="flex-1 h-8 text-[9px]">EXIT</Button>
-                         </div>
-                         <div className="space-y-1">
-                            <label className="text-[8px] font-black uppercase text-slate-500">Floor Level</label>
-                            <select
-                               value={doorFormData.floor || currentFloor}
-                               onChange={e => setDoorFormData({...doorFormData, floor: parseInt(e.target.value) || 1})}
-                               className="w-full h-8 rounded-xl border border-slate-200 bg-white px-2 text-[10px] font-bold"
-                            >
-                               {availableFloors.map(fl => (
-                                  <option key={fl} value={fl}>Floor {fl} {fl === 1 ? '(Ground)' : ''}</option>
-                               ))}
-                            </select>
-                         </div>
-                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1">
-                               <label className="text-[8px] font-black uppercase tracking-tighter">Breadth: {doorFormData.width}m</label>
-                               <input type="range" min="0.5" max="5" step="0.1" value={doorFormData.width} onChange={e => setDoorFormData({...doorFormData, width: parseFloat(e.target.value)})} className="w-full accent-emerald" />
-                            </div>
-                            <div className="space-y-1">
-                               <label className="text-[8px] font-black uppercase tracking-tighter">Elevation: {doorFormData.height}m</label>
-                               <input type="range" min="1" max="5" step="0.1" value={doorFormData.height} onChange={e => setDoorFormData({...doorFormData, height: parseFloat(e.target.value)})} className="w-full accent-emerald" />
-                            </div>
-                         </div>
-                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1">
-                               <label className="text-[8px] font-black uppercase">PosX: {doorFormData.positionX}</label>
-                               <input type="range" min={-shopDimensions.width/2} max={shopDimensions.width/2} value={doorFormData.positionX} onChange={e => setDoorFormData({...doorFormData, positionX: parseFloat(e.target.value)})} className="w-full accent-emerald" />
-                            </div>
-                            <div className="space-y-1">
-                               <label className="text-[8px] font-black uppercase">PosZ: {doorFormData.positionZ}</label>
-                               <input type="range" min={-shopDimensions.depth/2} max={shopDimensions.depth/2} value={doorFormData.positionZ} onChange={e => setDoorFormData({...doorFormData, positionZ: parseFloat(e.target.value)})} className="w-full accent-emerald" />
-                            </div>
-                         </div>
-                         <div className="space-y-1">
-                            <label className="text-[8px] font-black uppercase">Rotation: {doorFormData.rotation}°</label>
-                            <input type="range" min="0" max="360" value={doorFormData.rotation || 0} onChange={e => setDoorFormData({...doorFormData, rotation: parseInt(e.target.value)})} className="w-full accent-emerald" />
-                         </div>
-                         <Button type="submit" className="w-full h-10 bg-emerald font-black text-[9px]">ENACT PORTAL</Button>
-                      </form>
-                   )}
-                   <div className="space-y-2 max-h-40 overflow-y-auto">
-                      {doors.map(door => (
-                         <div key={door._id} className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-between text-[10px] font-bold">
-                            <div className="flex items-center gap-2">
-                               <span>{door.doorType.toUpperCase()} ({door.positionX}, {door.positionZ})</span>
-                               <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald/10 text-emerald uppercase">
-                                  Floor {door.floor || 1}
-                               </span>
-                            </div>
-                            <button onClick={() => deleteDoor(door._id)} className="text-slate-300 hover:text-rose-500"><Trash2 size={14} /></button>
-                         </div>
-                      ))}
+                   <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {doors.map(door => {
+                         const isSelected = editingDoor?._id === door._id;
+                         return (
+                           <div
+                             key={door._id}
+                             onClick={() => handleEditDoor(door)}
+                             className={`p-3 rounded-xl flex items-center justify-between text-[10px] font-bold cursor-pointer transition-all border ${
+                               isSelected
+                                 ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-400/30 shadow-sm'
+                                 : 'bg-slate-50 border-slate-100 hover:bg-slate-100/70'
+                             }`}
+                           >
+                              <div className="flex items-center gap-2 min-w-0">
+                                 <span className={`h-2 w-2 rounded-full shrink-0 ${door.doorType === 'entry' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                                 <span className="truncate">{door.doorType.toUpperCase()} ({door.positionX}, {door.positionZ})</span>
+                                 <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald/10 text-emerald uppercase shrink-0">
+                                    Fl {door.floor || 1}
+                                 </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                 <button
+                                   type="button"
+                                   onClick={(e) => { e.stopPropagation(); handleEditDoor(door); }}
+                                   className={`p-1.5 rounded-lg transition-colors ${isSelected ? 'text-emerald-700 bg-emerald-100' : 'text-slate-400 hover:text-emerald-600'}`}
+                                   title="Edit Door"
+                                 >
+                                   <Edit2 size={12} />
+                                 </button>
+                                 <button
+                                   type="button"
+                                   onClick={(e) => { e.stopPropagation(); deleteDoor(door._id); }}
+                                   className="p-1.5 text-slate-300 hover:text-rose-500"
+                                   title="Delete Door"
+                                 >
+                                   <Trash2 size={13} />
+                                 </button>
+                              </div>
+                           </div>
+                         );
+                      })}
                    </div>
                 </div>
              )}
@@ -578,75 +714,8 @@ const ShopBuilder = () => {
                          <div className="h-9 w-9 bg-violet/10 text-violet rounded-xl flex items-center justify-center"><RotateCw size={18} strokeWidth={3} /></div>
                          <h3 className="font-heading text-sm font-black uppercase italic">Racks</h3>
                       </div>
-                      <button onClick={() => { setShowForm(!showForm); setEditingRack(null); setFormData({ rackName: '', positionX: 0, positionY: 1.5, positionZ: 0, rotation: 0, width: 2, height: 3, shelves: 4, columns: 3, color: '#EA580C', floor: currentFloor }); }} className="h-9 w-9 rounded-xl bg-violet text-white flex items-center justify-center shadow-sm transition-all active:scale-95 hover:bg-violet-600">{showForm ? <X size={16} /> : <Plus size={16} />}</button>
+                      <button onClick={() => { setEditingRack(null); setFormData({ rackName: '', positionX: 0, positionY: 1.5, positionZ: 0, rotation: 0, width: 2, height: 3, shelves: 4, columns: 3, color: '#EA580C', floor: currentFloor }); setShowForm(true); }} className="h-9 w-9 rounded-xl bg-violet text-white flex items-center justify-center shadow-sm transition-all active:scale-95 hover:bg-violet-600" title="Add Rack"><Plus size={16} /></button>
                    </div>
-                   {showForm && (
-                      <form onSubmit={handleRackSubmit} className="bg-white p-5 rounded-2xl border border-slate-100 mb-4 shadow-sm space-y-4 text-[10px]">
-                         <div className="space-y-1">
-                            <label className="text-[8px] font-black uppercase text-slate-500">Floor Level</label>
-                            <select
-                               value={formData.floor || currentFloor}
-                               onChange={e => setFormData({...formData, floor: parseInt(e.target.value) || 1})}
-                               className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-bold text-xs"
-                            >
-                               {availableFloors.concat(availableFloors.includes(formData.floor || currentFloor) ? [] : [formData.floor || currentFloor]).sort((a,b)=>a-b).map(fl => (
-                                  <option key={fl} value={fl}>Floor {fl} {fl === 1 ? '(Ground Floor)' : ''}</option>
-                               ))}
-                            </select>
-                         </div>
-                         <Input placeholder="Rack Name" value={formData.rackName} onChange={e => setFormData({...formData, rackName: e.target.value})} className="h-10" required />
-                         <div className="grid grid-cols-2 gap-4">
-                            <Input type="number" placeholder="Width" value={formData.width} onChange={e => setFormData({...formData, width: parseFloat(e.target.value)})} className="h-10" />
-                            <Input type="number" placeholder="Height" value={formData.height} onChange={e => setFormData({...formData, height: parseFloat(e.target.value)})} className="h-10" />
-                         </div>
-                         <div className="grid grid-cols-2 gap-4">
-                            {/* Desktop: number inputs */}
-                            <div className="space-y-1 hidden xl:block">
-                               <label className="text-[8px] font-black uppercase">Shelves</label>
-                               <Input type="number" min={1} max={10} value={formData.shelves} onChange={e => setFormData({...formData, shelves: parseInt(e.target.value) || 1})} className="h-10" />
-                            </div>
-                            <div className="space-y-1 hidden xl:block">
-                               <label className="text-[8px] font-black uppercase">Columns</label>
-                               <Input type="number" min={1} max={8} value={formData.columns} onChange={e => setFormData({...formData, columns: parseInt(e.target.value) || 1})} className="h-10" />
-                            </div>
-                            {/* Mobile: range sliders */}
-                            <div className="space-y-1 xl:hidden">
-                               <label className="text-[8px] font-black uppercase">Shelves: {formData.shelves}</label>
-                               <input type="range" min="1" max="10" value={formData.shelves} onChange={e => setFormData({...formData, shelves: parseInt(e.target.value)})} className="w-full accent-violet" />
-                            </div>
-                            <div className="space-y-1 xl:hidden">
-                               <label className="text-[8px] font-black uppercase">Columns: {formData.columns}</label>
-                               <input type="range" min="1" max="8" value={formData.columns} onChange={e => setFormData({...formData, columns: parseInt(e.target.value)})} className="w-full accent-violet" />
-                            </div>
-                         </div>
-                         {/* Desktop: number inputs for position */}
-                         <div className="hidden xl:grid grid-cols-3 gap-2">
-                            <div className="space-y-1">
-                               <label className="text-[8px] font-black uppercase">Pos X</label>
-                               <Input type="number" step="0.5" value={formData.positionX} onChange={e => setFormData({...formData, positionX: parseFloat(e.target.value) || 0})} className="h-10" />
-                            </div>
-                            <div className="space-y-1">
-                               <label className="text-[8px] font-black uppercase">Pos Y</label>
-                               <Input type="number" step="0.1" value={formData.positionY} onChange={e => setFormData({...formData, positionY: parseFloat(e.target.value) || 0})} className="h-10" />
-                            </div>
-                            <div className="space-y-1">
-                               <label className="text-[8px] font-black uppercase">Pos Z</label>
-                               <Input type="number" step="0.5" value={formData.positionZ} onChange={e => setFormData({...formData, positionZ: parseFloat(e.target.value) || 0})} className="h-10" />
-                            </div>
-                         </div>
-                         <div className="flex flex-col items-center py-4 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
-                            <RotationDial 
-                              value={formData.rotation || 0} 
-                              onChange={(val: number) => setFormData({...formData, rotation: val})} 
-                              color="#8b5cf6"
-                            />
-                         </div>
-                         
-                         <Button type="submit" className="w-full h-14 bg-slate-900 text-white font-black tracking-widest text-[11px] rounded-2xl hover:bg-violet shadow-lg shadow-violet/20 transition-all active:scale-95 uppercase">
-                            {editingRack ? 'SYNC ARCHITECTURAL UNIT' : 'INITIALIZE SPATIAL UNIT'}
-                         </Button>
-                      </form>
-                   )}
                    <div className="flex items-center gap-1.5 mb-3 overflow-x-auto pb-1">
                       <button
                          type="button"
@@ -669,29 +738,223 @@ const ShopBuilder = () => {
                    <div className="space-y-3">
                       {racks
                          .filter(rack => rackFloorFilter === 'all' || (Number(rack.floor) || 1) === rackFloorFilter)
-                         .map(rack => (
-                         <div key={rack._id} className="stat-card p-4 border-slate-50 flex justify-between items-center">
-                            <div>
-                               <div className="flex items-center gap-2">
-                                  <p className="text-[10px] font-bold">{rack.rackName}</p>
-                                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-violet/10 text-violet uppercase">
-                                     Floor {rack.floor || 1}
-                                  </span>
-                               </div>
-                               <p className="text-[8px] text-slate-400 mt-0.5">{rack.width}m x {rack.height}m • {rack.shelves || 4} shelves</p>
-                            </div>
-                            <div className="flex gap-2">
-                               <button onClick={() => handleEdit(rack)} className="p-1.5 text-slate-400 hover:text-violet"><Edit2 size={12} /></button>
-                               <button onClick={() => deleteRack(rack._id)} className="p-1.5 text-slate-400 hover:text-rose-500"><Trash2 size={12} /></button>
-                            </div>
-                         </div>
-                      ))}
+                         .map(rack => {
+                           const isSelected = editingRack?._id === rack._id;
+                           return (
+                             <div
+                               key={rack._id}
+                               onClick={() => handleEdit(rack)}
+                               className={`stat-card p-4 flex justify-between items-center cursor-pointer transition-all border ${
+                                 isSelected
+                                   ? 'bg-violet-50 border-violet-400 ring-2 ring-violet-400/30 shadow-sm'
+                                   : 'border-slate-50 hover:border-slate-200'
+                               }`}
+                             >
+                                <div>
+                                   <div className="flex items-center gap-2">
+                                      <p className="text-[10px] font-bold">{rack.rackName}</p>
+                                      <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-violet/10 text-violet uppercase">
+                                         Floor {rack.floor || 1}
+                                      </span>
+                                   </div>
+                                   <p className="text-[8px] text-slate-400 mt-0.5">{rack.width}m x {rack.height}m • {rack.shelves || 4} shelves • ({rack.positionX}, {rack.positionZ})</p>
+                                </div>
+                                <div className="flex gap-2">
+                                   <button type="button" onClick={(e) => { e.stopPropagation(); handleEdit(rack); }} className={`p-1.5 rounded-lg ${isSelected ? 'text-violet bg-violet-100' : 'text-slate-400 hover:text-violet'}`} title="Edit Rack"><Edit2 size={12} /></button>
+                                   <button type="button" onClick={(e) => { e.stopPropagation(); deleteRack(rack._id); }} className="p-1.5 text-slate-400 hover:text-rose-500" title="Delete Rack"><Trash2 size={12} /></button>
+                                </div>
+                             </div>
+                           );
+                      })}
                    </div>
                 </div>
              )}
           </div>
         </div>
       </div>
+
+      {/* Door Edit / Create Popup Modal */}
+      {showDoorForm && (
+        <div
+          className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-sm"
+          onClick={() => { setShowDoorForm(false); setEditingDoor(null); }}
+        >
+          <div
+            className="w-full sm:max-w-md max-h-[85vh] bg-white rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl border border-slate-100 flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-white shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-emerald/10 text-emerald flex items-center justify-center">
+                  <Move size={16} />
+                </div>
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                    {editingDoor ? `Edit ${doorFormData.doorType.toUpperCase()} Door` : 'Add New Door'}
+                  </h3>
+                  <p className="text-[10px] font-bold text-slate-400">
+                    Floor {doorFormData.floor || 1} • ({doorFormData.positionX}, {doorFormData.positionZ})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setShowDoorForm(false); setEditingDoor(null); }}
+                className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddDoor} className="p-5 overflow-y-auto space-y-4">
+              <div className="flex gap-2">
+                <Button type="button" onClick={() => setDoorFormData({ ...doorFormData, doorType: 'entry' })} variant={doorFormData.doorType === 'entry' ? 'default' : 'outline'} className="flex-1 h-9 text-[10px] font-black bg-emerald">ENTRY</Button>
+                <Button type="button" onClick={() => setDoorFormData({ ...doorFormData, doorType: 'exit' })} variant={doorFormData.doorType === 'exit' ? 'default' : 'outline'} className="flex-1 h-9 text-[10px] font-black">EXIT</Button>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase text-slate-500">Floor Level</label>
+                <select
+                  value={doorFormData.floor || currentFloor}
+                  onChange={e => setDoorFormData({ ...doorFormData, floor: parseInt(e.target.value) || 1 })}
+                  className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"
+                >
+                  {availableFloors.map(fl => (
+                    <option key={fl} value={fl}>Floor {fl} {fl === 1 ? '(Ground)' : ''}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase">Width: {doorFormData.width}m</label>
+                  <input type="range" min="0.5" max="5" step="0.1" value={doorFormData.width} onChange={e => setDoorFormData({ ...doorFormData, width: parseFloat(e.target.value) })} className="w-full accent-emerald" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase">Height: {doorFormData.height}m</label>
+                  <input type="range" min="1" max="5" step="0.1" value={doorFormData.height} onChange={e => setDoorFormData({ ...doorFormData, height: parseFloat(e.target.value) })} className="w-full accent-emerald" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase">Pos X: {doorFormData.positionX}</label>
+                  <Input type="number" step="0.5" value={doorFormData.positionX} onChange={e => setDoorFormData({ ...doorFormData, positionX: parseFloat(e.target.value) || 0 })} className="h-9 mb-1" />
+                  <input type="range" min={-shopDimensions.width / 2} max={shopDimensions.width / 2} step="0.5" value={doorFormData.positionX} onChange={e => setDoorFormData({ ...doorFormData, positionX: parseFloat(e.target.value) })} className="w-full accent-emerald" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase">Pos Z: {doorFormData.positionZ}</label>
+                  <Input type="number" step="0.5" value={doorFormData.positionZ} onChange={e => setDoorFormData({ ...doorFormData, positionZ: parseFloat(e.target.value) || 0 })} className="h-9 mb-1" />
+                  <input type="range" min={-shopDimensions.depth / 2} max={shopDimensions.depth / 2} step="0.5" value={doorFormData.positionZ} onChange={e => setDoorFormData({ ...doorFormData, positionZ: parseFloat(e.target.value) })} className="w-full accent-emerald" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase">Rotation: {doorFormData.rotation || 0}°</label>
+                <input type="range" min="0" max="360" value={doorFormData.rotation || 0} onChange={e => setDoorFormData({ ...doorFormData, rotation: parseInt(e.target.value) })} className="w-full accent-emerald" />
+              </div>
+              <Button type="submit" className="w-full h-11 bg-emerald hover:bg-emerald-600 text-white font-black text-xs uppercase tracking-widest rounded-xl">
+                {editingDoor ? 'Update Door' : 'Add Door'}
+              </Button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Rack Edit / Create Popup Modal */}
+      {showForm && (
+        <div
+          className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-sm"
+          onClick={() => { setShowForm(false); setEditingRack(null); }}
+        >
+          <div
+            className="w-full sm:max-w-md max-h-[85vh] bg-white rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl border border-slate-100 flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-white shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-violet/10 text-violet flex items-center justify-center">
+                  <RotateCw size={16} />
+                </div>
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                    {editingRack ? `Edit: ${formData.rackName || 'Rack'}` : 'Add New Rack'}
+                  </h3>
+                  <p className="text-[10px] font-bold text-slate-400">
+                    Floor {formData.floor || currentFloor} • ({formData.positionX}, {formData.positionZ})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setShowForm(false); setEditingRack(null); }}
+                className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleRackSubmit} className="p-5 overflow-y-auto space-y-4 text-[10px]">
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase text-slate-500">Floor Level</label>
+                <select
+                  value={formData.floor || currentFloor}
+                  onChange={e => setFormData({ ...formData, floor: parseInt(e.target.value) || 1 })}
+                  className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 font-bold text-xs"
+                >
+                  {availableFloors.concat(availableFloors.includes(formData.floor || currentFloor) ? [] : [formData.floor || currentFloor]).sort((a, b) => a - b).map(fl => (
+                    <option key={fl} value={fl}>Floor {fl} {fl === 1 ? '(Ground Floor)' : ''}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase text-slate-500">Rack Name</label>
+                <Input placeholder="Rack Name" value={formData.rackName} onChange={e => setFormData({ ...formData, rackName: e.target.value })} className="h-10" required />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-500">Width (m)</label>
+                  <Input type="number" step="0.5" value={formData.width} onChange={e => setFormData({ ...formData, width: parseFloat(e.target.value) || 2 })} className="h-10" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-500">Height (m)</label>
+                  <Input type="number" step="0.1" value={formData.height} onChange={e => setFormData({ ...formData, height: parseFloat(e.target.value) || 3 })} className="h-10" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-500">Shelves</label>
+                  <Input type="number" min={1} max={10} value={formData.shelves} onChange={e => setFormData({ ...formData, shelves: parseInt(e.target.value) || 1 })} className="h-10" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-500">Columns</label>
+                  <Input type="number" min={1} max={8} value={formData.columns} onChange={e => setFormData({ ...formData, columns: parseInt(e.target.value) || 1 })} className="h-10" />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-500">Pos X</label>
+                  <Input type="number" step="0.5" value={formData.positionX} onChange={e => setFormData({ ...formData, positionX: parseFloat(e.target.value) || 0 })} className="h-10" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-500">Pos Y</label>
+                  <Input type="number" step="0.1" value={formData.positionY} onChange={e => setFormData({ ...formData, positionY: parseFloat(e.target.value) || 0 })} className="h-10" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-500">Pos Z</label>
+                  <Input type="number" step="0.5" value={formData.positionZ} onChange={e => setFormData({ ...formData, positionZ: parseFloat(e.target.value) || 0 })} className="h-10" />
+                </div>
+              </div>
+              <div className="flex flex-col items-center py-3 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+                <RotationDial
+                  value={formData.rotation || 0}
+                  onChange={(val: number) => setFormData({ ...formData, rotation: val })}
+                  color="#8b5cf6"
+                />
+              </div>
+              <Button type="submit" className="w-full h-12 bg-slate-900 text-white font-black tracking-widest text-[11px] rounded-2xl hover:bg-violet shadow-lg shadow-violet/20 transition-all active:scale-95 uppercase">
+                {editingRack ? 'Update Rack' : 'Create Rack'}
+              </Button>
+            </form>
+          </div>
+        </div>
+      )}
       <StoreQRModal
         open={showQRModal}
         onClose={() => setShowQRModal(false)}

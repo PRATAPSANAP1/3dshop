@@ -54,6 +54,37 @@ export const createDoor = async (req: Request, res: Response) => {
   }
 };
 
+export const updateDoor = async (req: Request, res: Response) => {
+  try {
+    const shopId = (req as any).shopId || req.user?._id;
+    if (!shopId) return res.status(400).json({ message: 'Shop ID required' });
+
+    const doorType = (req.body.doorType || '').toLowerCase() === 'exit' ? 'exit' : 'entry';
+    const updates = {
+      doorType,
+      positionX: Number(req.body.positionX) || 0,
+      positionZ: Number(req.body.positionZ) || 0,
+      rotation: Number(req.body.rotation) || 0,
+      width: Number(req.body.width) || 1.5,
+      height: Number(req.body.height) || 2.5,
+      floor: Number(req.body.floor) || 1,
+    };
+
+    const updated = await Door.findOneAndUpdate(
+      { _id: req.params.id, shopId },
+      { $set: updates },
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ message: 'Door not found' });
+
+    invalidateCachePrefix('public:');
+    res.json(updated);
+  } catch (error) {
+    console.error('[UPDATE_DOOR_ERROR]:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 export const deleteDoor = async (req: Request, res: Response) => {
   try {
     const shopId = (req as any).shopId || req.user?._id;

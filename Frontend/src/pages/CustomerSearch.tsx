@@ -55,6 +55,7 @@ interface Rack {
 interface Product {
   _id: string;
   productName: string;
+  description?: string;
   quantity: number;
   price: number;
   category: string;
