@@ -56,6 +56,79 @@ export const CreamTileFloor3D: React.FC<{ width: number; depth: number }> = ({ w
 };
 
 /**
+ * Generates a warm oak/walnut hardwood plank floor texture for the Floor 2 Clothing Boutique.
+ */
+export const BoutiqueWoodFloor3D: React.FC<{ width: number; depth: number }> = ({ width, depth }) => {
+  const woodTexture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#c8a882';
+      ctx.fillRect(0, 0, 256, 256);
+
+      const plankColors = ['#d2b48c', '#c7a47c', '#cfa980', '#bfa078'];
+      const plankH = 64;
+      for (let row = 0; row < 4; row++) {
+        ctx.fillStyle = plankColors[row % plankColors.length];
+        ctx.fillRect(0, row * plankH, 256, plankH);
+
+        // Subtle wood grain lines
+        ctx.strokeStyle = 'rgba(120, 82, 48, 0.14)';
+        ctx.lineWidth = 1.5;
+        for (let g = 8; g < plankH; g += 14) {
+          ctx.beginPath();
+          ctx.moveTo(0, row * plankH + g);
+          ctx.lineTo(256, row * plankH + g + (row % 2 === 0 ? 2 : -2));
+          ctx.stroke();
+        }
+
+        // Plank seam
+        ctx.strokeStyle = '#9c7a54';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, row * plankH);
+        ctx.lineTo(256, row * plankH);
+        ctx.stroke();
+
+        // Staggered vertical plank joint
+        const jointX = row % 2 === 0 ? 128 : 64;
+        ctx.beginPath();
+        ctx.moveTo(jointX, row * plankH);
+        ctx.lineTo(jointX, (row + 1) * plankH);
+        ctx.stroke();
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(Math.max(4, Math.round(width / 2)), Math.max(4, Math.round(depth / 2)));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }, [width, depth]);
+
+  useEffect(() => {
+    return () => {
+      woodTexture.dispose();
+    };
+  }, [woodTexture]);
+
+  return (
+    <group>
+      <Plane args={[width, depth]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <meshStandardMaterial map={woodTexture} roughness={0.42} metalness={0.06} />
+      </Plane>
+      {/* Sleek dark-bronze boutique slab edge */}
+      <Box args={[width + 0.4, 0.14, depth + 0.4]} position={[0, -0.075, 0]}>
+        <meshStandardMaterial color="#3f2e21" roughness={0.5} metalness={0.2} />
+      </Box>
+    </group>
+  );
+};
+
+/**
  * Renders Google Maps / architectural dimension lines around the 3D shop floor
  * showing store breadth (width) and depth in meters.
  */
@@ -483,6 +556,147 @@ export const AttractiveRackFrame3D: React.FC<{
 };
 
 /**
+ * Luxury Clothing Boutique Garment Rack 3D Frame:
+ * - Matte-black & brushed-gold open garment frame (no grocery box cubbies)
+ * - Warm oak wooden base & display shelf
+ * - Brushed-gold hanging garment rail with stylish hanging clothes silhouettes
+ * - Sleek charcoal & gold boutique signage header
+ */
+export const ClothingBoutiqueRack3D: React.FC<{
+  width: number;
+  height: number;
+  depth?: number;
+  shelves: number;
+  rackName: string;
+  color?: string;
+  dimmed?: boolean;
+  isHighlighted?: boolean;
+}> = ({
+  width,
+  height,
+  depth = 0.56,
+  shelves,
+  rackName,
+  color = '#d4af37',
+  dimmed = false,
+  isHighlighted = false,
+}) => {
+  const shelfHeight = height / shelves;
+  const frameColor = dimmed ? '#94a3b8' : '#18181b';
+  const goldColor = isHighlighted ? '#22c55e' : dimmed ? '#cbd5e1' : '#d4af37';
+  const headerColor = isHighlighted ? '#16a34a' : dimmed ? '#94a3b8' : '#18181b';
+  const woodColor = dimmed ? '#cbd5e1' : '#b88b58';
+  const garmentColors = ['#e11d48', '#2563eb', '#0d9488', '#d97706', '#7c3aed', '#0f172a', '#db2777'];
+  const hangerCount = Math.max(4, Math.floor(width / 0.65));
+
+  return (
+    <group>
+      {/* Warm oak wooden base plinth */}
+      <Box args={[width + 0.12, 0.14, depth + 0.12]} position={[0, -height / 2 + 0.07, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color={woodColor} roughness={0.45} metalness={0.08} transparent={dimmed} opacity={dimmed ? 0.25 : 1} />
+      </Box>
+
+      {/* Matte-black tubular side uprights */}
+      <Box args={[0.07, height, 0.07]} position={[-width / 2, 0, -depth / 2 + 0.04]} castShadow>
+        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.65} transparent={dimmed} opacity={dimmed ? 0.25 : 1} />
+      </Box>
+      <Box args={[0.07, height, 0.07]} position={[width / 2, 0, -depth / 2 + 0.04]} castShadow>
+        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.65} transparent={dimmed} opacity={dimmed ? 0.25 : 1} />
+      </Box>
+      <Box args={[0.07, height, 0.07]} position={[-width / 2, 0, depth / 2 - 0.04]} castShadow>
+        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.65} transparent={dimmed} opacity={dimmed ? 0.25 : 1} />
+      </Box>
+      <Box args={[0.07, height, 0.07]} position={[width / 2, 0, depth / 2 - 0.04]} castShadow>
+        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.65} transparent={dimmed} opacity={dimmed ? 0.25 : 1} />
+      </Box>
+
+      {/* Brushed-gold top canopy frame & warm LED accent */}
+      <Box args={[width + 0.1, 0.07, depth + 0.04]} position={[0, height / 2, 0]} castShadow>
+        <meshStandardMaterial color={goldColor} roughness={0.28} metalness={0.75} transparent={dimmed} opacity={dimmed ? 0.25 : 1} />
+      </Box>
+
+      {/* Subtle frosted/ribbed boutique back panel */}
+      <Box args={[width - 0.08, height - 0.16, 0.03]} position={[0, 0, -depth / 2 + 0.02]}>
+        <meshStandardMaterial color={dimmed ? '#cbd5e1' : '#f5f0e8'} roughness={0.6} transparent={dimmed} opacity={dimmed ? 0.18 : 0.9} />
+      </Box>
+
+      {/* Boutique shelves: lower warm-oak folded apparel shelves + upper brushed-gold garment rails */}
+      {Array.from({ length: shelves }).map((_, shelfIndex) => {
+        const shelfBaseY = -height / 2 + shelfHeight * shelfIndex;
+        const isHangingRail = shelfIndex >= Math.floor(shelves / 2);
+
+        return (
+          <group key={`boutique-level-${shelfIndex}`} position={[0, shelfBaseY, 0]}>
+            {isHangingRail ? (
+              <group>
+                {/* Brushed-gold horizontal garment rail */}
+                <mesh position={[0, shelfHeight * 0.78, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+                  <cylinderGeometry args={[0.022, 0.022, width - 0.08, 12]} />
+                  <meshStandardMaterial color={goldColor} roughness={0.25} metalness={0.85} transparent={dimmed} opacity={dimmed ? 0.25 : 1} />
+                </mesh>
+
+                {/* Decorative hanging garments along the rail (behind product slots) */}
+                {!dimmed && Array.from({ length: hangerCount }).map((_, hIdx) => {
+                  const hx = -width / 2 + (width / (hangerCount + 1)) * (hIdx + 1);
+                  const gColor = garmentColors[(hIdx + shelfIndex) % garmentColors.length];
+                  return (
+                    <group key={`garment-${hIdx}`} position={[hx, shelfHeight * 0.42, -0.06]}>
+                      {/* Hanger hook */}
+                      <Box args={[0.015, 0.09, 0.015]} position={[0, shelfHeight * 0.32, 0]}>
+                        <meshStandardMaterial color="#d4af37" metalness={0.8} roughness={0.2} />
+                      </Box>
+                      {/* Hanging shirt/kurta/jacket silhouette */}
+                      <Box args={[0.26, shelfHeight * 0.56, 0.05]} castShadow>
+                        <meshStandardMaterial color={gColor} roughness={0.75} transparent opacity={0.82} />
+                      </Box>
+                    </group>
+                  );
+                })}
+              </group>
+            ) : (
+              /* Warm oak folded-apparel display plank */
+              <Box args={[width - 0.06, 0.06, depth - 0.06]} receiveShadow castShadow>
+                <meshStandardMaterial color={woodColor} roughness={0.45} metalness={0.05} transparent={dimmed} opacity={dimmed ? 0.2 : 1} />
+              </Box>
+            )}
+          </group>
+        );
+      })}
+
+      {/* Luxury matte-black & brushed-gold boutique signage header */}
+      <group position={[0, height / 2 + 0.36, 0.04]}>
+        <Box args={[Math.max(width * 0.76, 1.5), 0.38, 0.07]} castShadow>
+          <meshStandardMaterial
+            color={headerColor}
+            emissive={isHighlighted ? '#22c55e' : '#000000'}
+            emissiveIntensity={isHighlighted ? 0.45 : 0}
+            roughness={0.3}
+            metalness={0.35}
+          />
+        </Box>
+        {/* Gold luxury trim border */}
+        <Box args={[Math.max(width * 0.76, 1.5), 0.035, 0.08]} position={[0, -0.2, 0]}>
+          <meshStandardMaterial color={goldColor} emissive={goldColor} emissiveIntensity={dimmed ? 0 : 0.35} metalness={0.8} roughness={0.2} />
+        </Box>
+        <Box args={[Math.max(width * 0.76, 1.5), 0.025, 0.08]} position={[0, 0.19, 0]}>
+          <meshStandardMaterial color={goldColor} metalness={0.8} roughness={0.2} />
+        </Box>
+        <Text
+          position={[0, 0, 0.045]}
+          fontSize={0.17}
+          color={isHighlighted ? '#ffffff' : '#fef3c7'}
+          fontWeight="900"
+          anchorX="center"
+          anchorY="middle"
+          maxWidth={Math.max(width * 0.68, 1.2)}
+        >
+          {rackName.toUpperCase()}
+        </Text>
+      </group>
+    </group>
+  );
+};
+/**
  * Boutique showroom interior architecture:
  * - One-way inward-facing matte white walls (solid from inside, invisible from outside so camera never clips)
  * - Charcoal brand feature wall with illuminated white display niches & flanking promo posters
@@ -510,12 +724,12 @@ export const StoreInteriorDecor3D: React.FC<{
 
   return (
     <group>
-      {/* Sleek center aisle runner carpet */}
+      {/* Sleek center aisle runner carpet (luxury charcoal & gold fashion runway on Floor 2) */}
       <Plane args={[Math.min(4.2, width * 0.28), depth - 2.4]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-        <meshStandardMaterial color="#e7dfd3" roughness={0.85} />
+        <meshStandardMaterial color={currentFloor === 2 ? '#1e293b' : '#e7dfd3'} roughness={0.85} />
       </Plane>
       <Plane args={[Math.min(4.45, width * 0.3), depth - 2.2]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
-        <meshStandardMaterial color="#f97316" transparent opacity={0.18} />
+        <meshStandardMaterial color={currentFloor === 2 ? '#d4af37' : '#f97316'} transparent opacity={currentFloor === 2 ? 0.45 : 0.18} />
       </Plane>
 
       {/* Potted indoor plants in corners for lively boutique atmosphere */}

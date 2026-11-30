@@ -11,6 +11,8 @@ import { useToast } from '@/hooks/use-toast';
 import { ProductBoxMesh } from '@/components/3d/ProductBoxMesh';
 import {
   AttractiveRackFrame3D,
+  BoutiqueWoodFloor3D,
+  ClothingBoutiqueRack3D,
   CreamTileFloor3D,
   GoogleMapsRoute3D,
   StoreDimensionsOverlay3D,
@@ -309,19 +311,35 @@ const SupermarketRack = ({
 
   const rackHasRouteProduct = products.some((p: Product) => routeProductIds.has(p._id));
   const rackDimmed = (searchActive && !isHighlighted) || (routeActive && !rackHasRouteProduct && !isHighlighted);
+  const isClothingBoutiqueRack =
+    (Number(rack.floor) || 1) === 2 ||
+    /wear|fashion|ethnic|outerwear|activewear|cloth/i.test(rack.rackName || '');
 
   return (
     <group position={[rack.positionX, rack.positionY || 0, rack.positionZ]} rotation={[0, (rack.rotation || 0) * Math.PI / 180, 0]}>
-      <AttractiveRackFrame3D
-        width={width}
-        height={height}
-        depth={depth}
-        shelves={shelves}
-        rackName={rack.rackName}
-        color={rack.color || '#EA580C'}
-        dimmed={rackDimmed}
-        isHighlighted={isHighlighted}
-      />
+      {isClothingBoutiqueRack ? (
+        <ClothingBoutiqueRack3D
+          width={width}
+          height={height}
+          depth={0.56}
+          shelves={shelves}
+          rackName={rack.rackName}
+          color={rack.color || '#d4af37'}
+          dimmed={rackDimmed}
+          isHighlighted={isHighlighted}
+        />
+      ) : (
+        <AttractiveRackFrame3D
+          width={width}
+          height={height}
+          depth={depth}
+          shelves={shelves}
+          rackName={rack.rackName}
+          color={rack.color || '#EA580C'}
+          dimmed={rackDimmed}
+          isHighlighted={isHighlighted}
+        />
+      )}
 
       {products.map((product: Product, index: number) => {
         const shelfIndex = (product.shelfNumber || 1) - 1;
@@ -1938,11 +1956,18 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
             <directionalLight position={[12, 22, 14]} intensity={1.05} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
             <pointLight position={[0, 4.2, 0]} intensity={0.4} color="#fffbeb" />
 
-            {/* Warm cream/ivory ceramic tile showroom floor */}
-            <CreamTileFloor3D
-              width={shopConfig?.width || 30}
-              depth={shopConfig?.depth || 20}
-            />
+            {/* Warm hardwood parquet for Floor 2 Clothing Boutique, cream ceramic tiles for Floor 1 */}
+            {selectedFloor === 2 ? (
+              <BoutiqueWoodFloor3D
+                width={shopConfig?.width || 30}
+                depth={shopConfig?.depth || 20}
+              />
+            ) : (
+              <CreamTileFloor3D
+                width={shopConfig?.width || 30}
+                depth={shopConfig?.depth || 20}
+              />
+            )}
 
             <StoreInteriorDecor3D
               width={shopConfig?.width || 30}
