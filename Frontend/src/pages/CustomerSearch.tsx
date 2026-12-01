@@ -1919,38 +1919,59 @@ const CustomerSearch: React.FC<CustomerSearchProps> = ({ isQRMode = false }) => 
           )}
         </AnimatePresence>
 
-        {!isMobile && currentFloorRacks.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 }}
-            className="absolute top-4 right-4 z-10 bg-white/80 backdrop-blur-xl rounded-2xl p-4 shadow-sm border border-slate-100/80 max-h-[280px] overflow-y-auto"
-          >
-            <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3">
-              Floor {selectedFloor} Racks ({currentFloorRacks.length})
-            </p>
-            <div className="space-y-2">
-              {currentFloorRacks.map((rack, i) => (
-                <div 
-                  key={rack._id} 
-                  className="flex items-center gap-2.5 group cursor-pointer hover:bg-slate-50 p-1.5 rounded-lg transition-colors"
-                  onClick={() => {
-                    setClickedLegendRackId(rack._id);
-                    setTimeout(() => {
-                      setClickedLegendRackId(current => current === rack._id ? null : current);
-                    }, 5000);
-                  }}
-                >
-                  <div
-                    className="h-3.5 w-3.5 rounded-full shrink-0 shadow-sm ring-2 ring-white group-hover:scale-125 transition-transform"
-                    style={{ backgroundColor: rack.color || ['#EA580C', '#10B981', '#8B5CF6', '#06B6D4', '#F43F5E', '#F59E0B'][i % 6] }}
-                  />
-                  <span className={`text-[11px] font-bold truncate transition-colors ${clickedLegendRackId === rack._id ? 'text-primary' : 'text-slate-600'}`}>{rack.rackName}</span>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
+        {/* Right-Side Controls: Unselect Product + Floor Racks Legend */}
+        <div className="absolute top-4 right-3 sm:right-4 z-30 flex flex-col items-end gap-2 pointer-events-none">
+          {(foundProduct || selectedProduct || clickedProductId || showArrow) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedProduct(null);
+                setFoundProduct(null);
+                setClickedProductId(null);
+                setShowArrow(false);
+                setNotFound(false);
+              }}
+              className="pointer-events-auto flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/95 hover:bg-rose-600 text-white text-[10px] sm:text-xs font-black uppercase tracking-wider shadow-lg border border-white/15 transition-all active:scale-95"
+              title="Clear selected product and show all racks"
+            >
+              <X size={14} />
+              <span>Unselect Product</span>
+            </button>
+          )}
+
+          {!isMobile && currentFloorRacks.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.4 }}
+              className="pointer-events-auto bg-white/80 backdrop-blur-xl rounded-2xl p-4 shadow-sm border border-slate-100/80 max-h-[260px] overflow-y-auto"
+            >
+              <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3">
+                Floor {selectedFloor} Racks ({currentFloorRacks.length})
+              </p>
+              <div className="space-y-2">
+                {currentFloorRacks.map((rack, i) => (
+                  <div 
+                    key={rack._id} 
+                    className="flex items-center gap-2.5 group cursor-pointer hover:bg-slate-50 p-1.5 rounded-lg transition-colors"
+                    onClick={() => {
+                      setClickedLegendRackId(rack._id);
+                      setTimeout(() => {
+                        setClickedLegendRackId(current => current === rack._id ? null : current);
+                      }, 5000);
+                    }}
+                  >
+                    <div
+                      className="h-3.5 w-3.5 rounded-full shrink-0 shadow-sm ring-2 ring-white group-hover:scale-125 transition-transform"
+                      style={{ backgroundColor: rack.color || ['#EA580C', '#10B981', '#8B5CF6', '#06B6D4', '#F43F5E', '#F59E0B'][i % 6] }}
+                    />
+                    <span className={`text-[11px] font-bold truncate transition-colors ${clickedLegendRackId === rack._id ? 'text-primary' : 'text-slate-600'}`}>{rack.rackName}</span>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </div>
 
         {/* Camera View Mode Switcher */}
         <div className="absolute top-14 sm:top-16 left-3 sm:left-4 z-20 flex items-center gap-1 bg-white/95 backdrop-blur-xl p-1 rounded-2xl border border-slate-200/80 shadow-md">
